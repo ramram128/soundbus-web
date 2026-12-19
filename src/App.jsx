@@ -345,7 +345,7 @@ function SeatPanel({ trip, run, exec, config, user, saved, onNeedLogin, onBooked
           ) : (
             <>
               <b>Seat{picked.length > 1 ? "s" : ""} {picked.join(", ")}</b>
-              <span className="muted"> · {rupees(fare)}{tax ? ` + ${rupees(tax)} tax` : ""}</span>
+              <span className="muted"> · {rupees(fare + tax)}{tax ? ` (includes ${rupees(tax)} tax)` : ""}</span>
             </>
           )}
         </div>
@@ -404,6 +404,7 @@ function TripCard({ trip, run, exec, config, user, saved, onNeedLogin, onBooked 
         </div>
         <div className="buy">
           <div className="price">₹{trip.price}</div>
+          <div className="muted small">+ taxes</div>
           <div className={trip.seatsLeft < 6 ? "seats low" : "seats"}>{trip.seatsLeft} seats left</div>
           <button className="select" onClick={() => setSeatsOpen(!seatsOpen)}>
             {seatsOpen ? "Hide seats" : "Select seats"}

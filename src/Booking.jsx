@@ -49,7 +49,7 @@ export function Checkout({ trip, seats, board, drop, exec, user, saved, onBooked
     if (!Number.isInteger(age) || age < 1 || age > 120) problems.push(`Seat ${s.number}: age must be 1 to 120`);
     if (!p.gender) problems.push(`Seat ${s.number}: choose a gender`);
   }
-  const total = seats.reduce((sum, s) => sum + Math.round(parseFloat(s.fare) * 100), 0);
+  const total = seats.reduce((sum, s) => sum + Math.round(parseFloat(s.fare) * 100) + Math.round(parseFloat(s.tax || 0) * 100), 0);
 
   const submit = async () => {
     setError("");
@@ -397,7 +397,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec, config }) {
             Seats are held for <b className={left < 60 ? "bad-text" : ""}>{mm}:{ss}</b>.
             {left < 30 ? " Too little time left to pay. Close this and pick the seats again." : " Pay before the time ends."}
             {config?.paymentsEnabled && (
-              <div className="muted small">Test mode: card 4111 1111 1111 1111, any future date, any 3 digit CVV, any OTP.</div>
+              <div className="muted small">Test mode: use the Indian test card 4386 2894 0766 0153, any future date, any 3 digit CVV, then any OTP such as 123456. Choose \u201CMaybe later\u201D if it offers to save the card.</div>
             )}
           </div>
           {busy === "verify" ? (
