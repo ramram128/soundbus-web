@@ -62,3 +62,9 @@ h4 { margin: 0 0 6px; font-size: 13px; color: var(--brand); }
 
 .status { text-align: right; }
 .status .small { margin-top: 4px; }
+
+.combo { position: relative; }
+.menu { position: absolute; top: 100%; left: 0; right: 0; z-index: 20; margin-top: 4px; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .14); max-height: 320px; overflow: auto; color: var(--ink); }
+.grp { padding: 8px 12px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.opt { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; cursor: pointer; font-size: 15px; }
+.opt.active { background: #eef2f7; }

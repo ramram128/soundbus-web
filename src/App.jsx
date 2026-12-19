@@ -13,48 +13,123 @@ const clock = (iso) => iso.slice(11, 16);
 const day = (iso) => iso.slice(0, 10);
 const hours = (m) => `${Math.floor(m / 60)}h ${pad(m % 60)}m`;
 
-/* A text box with a suggestion list. It reports an id once the text matches one option. */
+/*
+ * City picker, modelled on redBus: click an empty box and you see the main cities.
+ * Type and the matching main cities come first, then the smaller stops along routes.
+ * Lists from /origins and /destinations carry a `main` flag. The "any station" list does not.
+ */
 function Picker({ label, options, value, onChange, disabled, hint }) {
   const [text, setText] = useState("");
-  const listId = useRef(`list-${Math.random().toString(36).slice(2)}`).current;
-  const byLabel = useMemo(() => {
-    const m = new Map();
-    options.forEach((o) => m.set(`${o.name} (${o.id})`, o.id));
-    return m;
-  }, [options]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const selected = options.find((o) => o.id === value);
+  const hasFlags = options.some((o) => o.main);
+  const editing = useRef(false);
 
+  // Keep the box in step with the chosen place. Skip it when the change came from the user typing,
+  // otherwise clearing the choice would also wipe what they are typing.
   useEffect(() => {
-    const o = options.find((x) => x.id === value);
-    setText(o ? `${o.name} (${o.id})` : "");
+    if (editing.current) {
+      editing.current = false;
+      return;
+    }
+    setText(selected ? selected.name : "");
   }, [value, options]);
 
-  // Filter by what was typed first, then cap, so every one of the 4,000+ stations stays reachable.
-  const shown = useMemo(() => {
-    const q = text.trim().toLowerCase();
-    const hits = q ? options.filter((o) => `${o.name} (${o.id})`.toLowerCase().includes(q)) : options;
-    return hits.slice(0, 80);
-  }, [options, text]);
+  const q = text.trim().toLowerCase();
+  const typing = q !== "" && !(selected && q === selected.name.toLowerCase());
+
+  // Nothing typed: the popular cities. Typing: best match first, meaning names that start with the
+  // text, then main cities before stops, then A to Z.
+  const list = useMemo(() => {
+    if (!typing) return hasFlags ? options.filter((o) => o.main).slice(0, 12) : [];
+    const rank = (o) => [o.name.toLowerCase().startsWith(q) ? 0 : 1, o.main ? 0 : 1];
+    return options
+      .filter((o) => o.name.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const [x, y] = [rank(a), rank(b)];
+        return x[0] - y[0] || x[1] - y[1] || a.name.localeCompare(b.name);
+      })
+      .slice(0, 20);
+  }, [options, q, typing, hasFlags]);
+  const flat = list;
+  const pick = (o) => {
+    onChange(o.id);
+    setText(o.name);
+    setOpen(false);
+  };
+  const onKey = (e) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setOpen(true);
+      setActive((i) => Math.min(i + 1, flat.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((i) => Math.max(i - 1, 0));
+    } else if (e.key === "Enter" && open && flat[active]) {
+      e.preventDefault();
+      pick(flat[active]);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const row = (o, i) => (
+    <div
+      key={o.id}
+      role="option"
+      aria-selected={i === active}
+      className={`opt${i === active ? " active" : ""}`}
+      onMouseDown={(e) => {
+        e.preventDefault();
+        pick(o);
+      }}
+      onMouseEnter={() => setActive(i)}
+    >
+      <span>{o.name}</span>
+      <small className="muted">
+        {hasFlags && !o.main ? "stop · " : ""}
+        {o.state}
+      </small>
+    </div>
+  );
 
   return (
-    <label className="field">
+    <label className="field combo">
       <span>{label}</span>
       <input
-        list={listId}
         value={text}
         disabled={disabled}
         placeholder={hint}
+        autoComplete="off"
+        onFocus={() => {
+          setOpen(true);
+          setActive(0);
+        }}
+        onBlur={() => {
+          setOpen(false);
+          setText(selected ? selected.name : "");
+        }}
+        onKeyDown={onKey}
         onChange={(e) => {
           setText(e.target.value);
-          onChange(byLabel.get(e.target.value) ?? "");
+          setOpen(true);
+          setActive(0);
+          if (value) {
+            editing.current = true;
+            onChange("");
+          }
         }}
       />
-      <datalist id={listId}>
-        {shown.map((o) => (
-          <option key={o.id} value={`${o.name} (${o.id})`}>
-            {o.state}
-          </option>
-        ))}
-      </datalist>
+      {open && !disabled && (
+        <div className="menu" role="listbox">
+          {flat.length === 0 && (
+            <div className="grp">{typing ? "No match" : hasFlags ? "No places" : "Type to search"}</div>
+          )}
+          {flat.length > 0 && <div className="grp">{!typing ? "Popular cities" : hasFlags ? "Best matches" : "Stations"}</div>}
+          {flat.map((o, i) => row(o, i))}
+        </div>
+      )}
     </label>
   );
 }
