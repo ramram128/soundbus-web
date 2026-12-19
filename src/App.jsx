@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { call, errorText } from "./api.js";
+import { call, errorText, BASE, usingCustomBase, resetBase } from "./api.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 function localDate(offsetDays) {
@@ -266,7 +266,18 @@ export default function App() {
     <div className="page">
       <header>
         <h1>Sound Bus · Testing Console</h1>
-        <span className={`pill ${health === "ready" ? "good" : "warn"}`}>backend: {health}</span>
+        <div className="status">
+          <span className={`pill ${health === "ready" ? "good" : "warn"}`}>backend: {health}</span>
+          <div className="muted small">
+            {usingCustomBase ? BASE.replace("https://", "") : "default backend"}
+            {usingCustomBase && (
+              <button className="link" onClick={resetBase}>
+                {" "}
+                · reset
+              </button>
+            )}
+          </div>
+        </div>
       </header>
 
       <section className="card">

@@ -35,6 +35,10 @@ The backend decides. In the sound-bus `.env`:
 
 Restart the backend after changing it. This site only searches, so it never books or cancels anything.
 
+## Live site (Vercel) and your laptop backend
+
+The deployed site can use a backend running on your laptop. Run `run-backend.bat` in the backend folder. It prints a link like `https://soundbus-web.vercel.app/?api=https://xxxx.trycloudflare.com`. Open it, and the site remembers that address in your browser. Only Cloudflare tunnel addresses and `localhost` are accepted. Add `?api=reset` to forget it.
+
 ## How it connects
 
 The browser calls `/api/...` on this site's own server. Vite forwards it to the backend and removes the `/api` prefix, so **no CORS setup is needed**. To point at a different backend, copy `.env.example` to `.env.local` and change `VITE_API_TARGET`.

@@ -59,3 +59,6 @@ h4 { margin: 0 0 6px; font-size: 13px; color: var(--brand); }
   .buy { text-align: left; }
   .details { grid-template-columns: 1fr; }
 }
+
+.status { text-align: right; }
+.status .small { margin-top: 4px; }
