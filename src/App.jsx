@@ -134,8 +134,171 @@ function Picker({ label, options, value, onChange, disabled, hint }) {
   );
 }
 
-function TripCard({ trip }) {
+const MAX_SEATS = 6;
+const cents = (v) => Math.round(parseFloat(v) * 100);
+const rupees = (c) => `₹${(c / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const DECK = { lower: "Lower deck", upper: "Upper deck" };
+
+/*
+ * Seat map for one bus. Rows run across the bus and columns run along it, so a cell sits at
+ * grid column = row and grid row = column. Only "available" seats can be picked. Seats reserved
+ * for women or men stay locked until passenger details exist. Nothing is booked from here.
+ */
+function SeatPanel({ trip, run }) {
+  const [map, setMap] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [picked, setPicked] = useState([]);
+  const [board, setBoard] = useState(trip.boardingPoints[0]?.id ?? "");
+  const [drop, setDrop] = useState(trip.droppingPoints[0]?.id ?? "");
+
+  const load = async () => {
+    setLoading(true);
+    setError("");
+    const r = await run(`/trips/${trip.tripKey}/seats`, {});
+    setLoading(false);
+    if (r.ok) {
+      setMap(r.body);
+      // forget picks that are no longer free
+      const free = new Set(r.body.seats.filter((x) => x.status === "available").map((x) => x.number));
+      setPicked((p) => p.filter((n) => free.has(n)));
+    } else {
+      setMap(null);
+      setError(r.status === 404 ? "This trip has expired. Search again." : errorText(r));
+    }
+  };
+  useEffect(() => {
+    load();
+  }, [trip.tripKey]);
+
+  const bySeat = useMemo(() => new Map((map?.seats ?? []).map((x) => [x.number, x])), [map]);
+  const toggle = (seat) => {
+    setPicked((p) => {
+      if (p.includes(seat.number)) return p.filter((n) => n !== seat.number);
+      return p.length >= MAX_SEATS ? p : [...p, seat.number];
+    });
+  };
+  const fare = picked.reduce((sum, n) => sum + cents(bySeat.get(n).fare), 0);
+  const tax = picked.reduce((sum, n) => sum + cents(bySeat.get(n).tax), 0);
+
+  if (loading && !map) return <div className="seatpanel muted">Loading seats…</div>;
+  if (error)
+    return (
+      <div className="seatpanel">
+        <div className="error">{error}</div>
+        <button className="link" onClick={load}>Try again</button>
+      </div>
+    );
+
+  return (
+    <div className="seatpanel">
+      <div className="seathead">
+        <div>
+          <b>{map.seatsAvailable} seats available</b>
+          <span className="muted"> · pick up to {MAX_SEATS}</span>
+        </div>
+        <button className="link" onClick={load} disabled={loading}>
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
+      <div className="legend">
+        {[
+          ["s-available", "Available"],
+          ["s-picked", "Selected"],
+          ["s-booked", "Booked"],
+          ["s-female", "Women only"],
+          ["s-male", "Men only"],
+        ].map(([c, t]) => (
+          <span key={c}>
+            <i className={`seat ${c}`} /> {t}
+          </span>
+        ))}
+      </div>
+
+      <div className="decks">
+        {map.decks.map((deck) => (
+          <div key={deck} className="deck">
+            <div className="deckname">{map.decks.length > 1 ? DECK[deck] ?? deck : "Seats"}</div>
+            <div className="front">▲ front</div>
+            <div
+              className="seatgrid"
+              style={{ gridTemplateColumns: `repeat(${map.rows}, 40px)`, gridAutoRows: "40px" }}
+            >
+              {map.seats
+                .filter((x) => x.deck === deck && x.number)
+                .map((x) => {
+                  const chosen = picked.includes(x.number);
+                  const open = x.status === "available";
+                  const cls = chosen ? "s-picked" : `s-${x.status}`;
+                  const why =
+                    x.status === "female" ? "Reserved for women"
+                    : x.status === "male" ? "Reserved for men"
+                    : x.status === "booked" ? "Already booked"
+                    : "";
+                  return (
+                    <button
+                      key={x.number}
+                      className={`seat ${cls} ${x.kind === "sleeper" ? "sleeper" : ""}`}
+                      style={{ gridColumn: x.row, gridRow: x.column }}
+                      disabled={!open}
+                      title={`${x.kind === "sleeper" ? "Sleeper" : "Seat"} ${x.number} · ₹${x.fare}${why ? " · " + why : ""}`}
+                      onClick={() => toggle(x)}
+                    >
+                      {x.number}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="pickup">
+        <label className="field">
+          <span>Boarding point</span>
+          <select value={board} onChange={(e) => setBoard(e.target.value)}>
+            {trip.boardingPoints.map((p) => (
+              <option key={p.id} value={p.id}>
+                {clock(p.time)} · {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Dropping point</span>
+          <select value={drop} onChange={(e) => setDrop(e.target.value)}>
+            {trip.droppingPoints.map((p) => (
+              <option key={p.id} value={p.id}>
+                {clock(p.time)} · {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="summary">
+        <div>
+          {picked.length === 0 ? (
+            <span className="muted">Pick a seat to see the fare</span>
+          ) : (
+            <>
+              <b>Seat{picked.length > 1 ? "s" : ""} {picked.join(", ")}</b>
+              <span className="muted"> · {rupees(fare)}{tax ? ` + ${rupees(tax)} tax` : ""}</span>
+            </>
+          )}
+        </div>
+        <button className="primary" disabled title="Passenger details and payment come in a later step">
+          Continue
+        </button>
+      </div>
+      <div className="muted small">Passenger details, payment and booking are not built yet, so nothing is reserved.</div>
+    </div>
+  );
+}
+
+function TripCard({ trip, run }) {
   const [open, setOpen] = useState(false);
+  const [seatsOpen, setSeatsOpen] = useState(false);
   const nextDay = day(trip.arrival) !== day(trip.departure);
   return (
     <div className="trip">
@@ -163,11 +326,15 @@ function TripCard({ trip }) {
         <div className="buy">
           <div className="price">₹{trip.price}</div>
           <div className={trip.seatsLeft < 6 ? "seats low" : "seats"}>{trip.seatsLeft} seats left</div>
+          <button className="select" onClick={() => setSeatsOpen(!seatsOpen)}>
+            {seatsOpen ? "Hide seats" : "Select seats"}
+          </button>
           <button className="link" onClick={() => setOpen(!open)}>
             {open ? "Hide details" : "Details"}
           </button>
         </div>
       </div>
+      {seatsOpen && <SeatPanel trip={trip} run={run} />}
       {open && (
         <div className="details">
           <div>
@@ -450,7 +617,7 @@ export default function App() {
             </div>
           )}
           {trips.map((t) => (
-            <TripCard key={t.tripKey} trip={t} />
+            <TripCard key={t.tripKey} trip={t} run={run} />
           ))}
         </section>
       )}
