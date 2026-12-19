@@ -1,58 +1,42 @@
-# Sound Bus – Testing Console (React)
+# Sound Bus website (React)
 
-Backend repo: sound-bus (Django). This repo is only the test website.
+A bus booking site in the spirit of redBus, talking to the Sound Bus backend (Django). Search a route, filter and sort the buses, pick seats and boarding points, enter passengers, pay with Razorpay, and manage the ticket.
 
-A small React + Vite site for trying the backend by hand: pick a date, pick **From**, pick **To**, search, filter, and open a trip's boarding points, dropping points and cancellation policy. A request log at the bottom shows every call, its status, its time and the raw JSON.
+## The flow
 
-It is a testing tool, not the customer site. There is no login, seat selection or payment yet.
+| Page | Address | What it does |
+|---|---|---|
+| Home | `#/` | Search box (From, To, date, Today and Tomorrow) and popular routes |
+| Results | `#/search?from=&to=&date=` | Filters (AC, seater or sleeper, departure and arrival time, price, operator) with live counts, sort by departure, arrival, duration, price or seats, day arrows. Each bus opens its seat map, boarding and dropping points and cancellation policy right under it |
+| Passenger details | `#/checkout?trip=&seats=&bp=&dp=` | Passengers (saved ones can be reused), contact email, sticky fare summary, **Proceed to pay** |
+| Ticket | `#/booking/<id>` | Payment countdown, the ticket with a Print button, cancel a seat with a refund preview, driver details |
+| My bookings | `#/bookings` | Upcoming, completed and cancelled |
+
+**Proceed to pay** holds the seats and opens Razorpay in one click. Login (mobile number and code) pops up at that moment if needed, and the click carries on afterwards.
+
+## Efficient on purpose
+
+- Filters and sorting work in the browser at once, with no new request.
+- Searches and city lists are remembered for the visit, so Back is instant.
+- The address carries the search, the trip and the booking, so a refresh or a shared link keeps your place.
+- The pages after the search are downloaded only when someone gets there, and the payment script is loaded ahead of time on the seat panel.
+- The request log lives outside React, so requests never redraw the page.
 
 ## Run it
 
-You need the backend running first (it listens on port 3000).
+You need the backend running first (port 3000).
 
 ```powershell
-# 1. Backend (from the sound-bus folder). Docker Desktop must be running.
-docker compose up -d --wait mysql redis
-.\.venv\Scripts\Activate.ps1
-python manage.py migrate
-python manage.py runserver 127.0.0.1:3000
-
-# 2. This site (from this repo folder)
 npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5180>. The pill in the top right shows **backend: ready** when the backend and its stores are reachable.
+Open <http://127.0.0.1:5180>. The dev server forwards `/api` to the backend, so no CORS setup is needed. To use another backend, copy `.env.example` to `.env.local` and set `VITE_API_TARGET`. The footer's **Developer tools** show which backend is in use and the last requests.
 
-## Mock data or live Vaagai data
-
-The backend decides. In the sound-bus `.env`:
-
-| Want | Set |
-|---|---|
-| Fake buses (safe default) | `BUS_SUPPLIER=mock` |
-| Real Vaagai trips (read-only here) | `BUS_SUPPLIER=vaagai`, `VAAGAI_BASE_URL=https://ops.vaagaibus.com/api`, `VAAGAI_USERNAME`, `VAAGAI_TOKEN` |
-
-Restart the backend after changing it. This site only searches, so it never books or cancels anything.
-
-## Live site (Vercel) and your laptop backend
+## Live site and your laptop backend
 
 The deployed site can use a backend running on your laptop. Run `run-backend.bat` in the backend folder. It prints a link like `https://soundbus-web.vercel.app/?api=https://xxxx.trycloudflare.com`. Open it, and the site remembers that address in your browser. Only Cloudflare tunnel addresses and `localhost` are accepted. Add `?api=reset` to forget it.
 
-## How it connects
+## Payment test card
 
-The browser calls `/api/...` on this site's own server. Vite forwards it to the backend and removes the `/api` prefix, so **no CORS setup is needed**. To point at a different backend, copy `.env.example` to `.env.local` and change `VITE_API_TARGET`.
-
-The port is fixed at **5180** on purpose, because 5173 and 5174 are often taken by other projects. If 5180 is busy, Vite stops with an error instead of quietly using another port.
-
-## What each part uses
-
-| UI | Backend call |
-|---|---|
-| Status pill | `GET /ready` |
-| From list | `GET /origins?date=` |
-| To list (after choosing From) | `GET /destinations?from=&date=` |
-| "Any station" checkbox | `GET /stations` (all stations) |
-| Search | `GET /trips/search?from=&to=&date=&ac=&seatType=&sort=&maxPrice=` |
-
-The From and To lists come from the supplier's list of trips for that day. It is a shortlist, so a pair can still return "No buses". That is normal and shows as an empty result, not an error.
+Razorpay test mode with this account needs an **Indian** card: `4386 2894 0766 0153`, any future date, any CVV, then any OTP such as `123456`. Choose "Maybe later" if it offers to save the card.
