@@ -1,7 +1,7 @@
 import { Suspense, lazy } from "react";
 import { AppProvider } from "./store.jsx";
 import { Header } from "./components/Header.jsx";
-import { DevTools } from "./components/DevTools.jsx";
+import { Footer } from "./components/Footer.jsx";
 import Home from "./pages/Home.jsx";
 import Results from "./pages/Results.jsx";
 import { useRoute } from "./router.js";
@@ -31,7 +31,7 @@ function Shell() {
           <Page route={route} />
         </Suspense>
       </main>
-      <DevTools />
+      <Footer />
     </>
   );
 }

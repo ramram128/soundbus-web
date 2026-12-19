@@ -59,9 +59,9 @@ export function Picker({ label, options, value, nameHint, onChange, disabled, hi
 
   return (
     <label className="picker">
-      <span className="plabel">{label}</span>
-      <span className="pbox">
-        <i className="picon" aria-hidden="true">{icon}</i>
+      <span className="picon" aria-hidden="true">{icon}</span>
+      <span className="pbody">
+        <span className="plabel">{label}</span>
         <input
           value={text}
           disabled={disabled}

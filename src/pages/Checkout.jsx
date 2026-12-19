@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../store.jsx";
 import { cents, centsToRupees, clock, explain, hours, newKey, prettyDate, dayOf } from "../format.js";
 import { navigate } from "../router.js";
+import { PageIntro } from "../components/PageIntro.jsx";
 import { preloadCheckout } from "../payment.js";
 
 const NAME = /^[A-Za-z][A-Za-z .'-]{0,59}$/;
@@ -111,7 +112,7 @@ export default function Checkout({ query }) {
   return (
     <div className="wrap checkout">
       <div className="cleft">
-        <h1 className="ptitle">Passenger details</h1>
+        <PageIntro backLabel="Back to seats" pill="STEP 2 OF 3" title="Passenger details" sub="Add the details of everyone travelling. Your seats are held when you press Proceed to pay." />
         {seats.map((s) => {
           const p = people[s.number];
           if (!p) return null;

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
 import { clock, explain, prettyDate, rupees, today } from "../format.js";
 import { navigate } from "../router.js";
+import { PageIntro } from "../components/PageIntro.jsx";
 
 const TONE = { CONFIRMED: "good", EXPIRED: "bad", FAILED: "bad", CANCELLED: "muted", REFUNDED: "muted" };
 const LABEL = { SEATS_HELD: "Awaiting payment", PAYMENT_PENDING: "Awaiting payment", PAID: "Paid", CONFIRMING: "Confirming", CONFIRMED: "Confirmed", CANCELLED: "Cancelled", REFUND_PENDING: "Refund in progress", REFUNDED: "Refunded", EXPIRED: "Expired", FAILED: "Failed" };
@@ -36,7 +37,7 @@ export default function MyBookings() {
   const shown = (rows || []).filter(filter);
   return (
     <div className="wrap section narrowpage">
-      <h1 className="ptitle">My bookings</h1>
+      <PageIntro back="#/" backLabel="Home" pill="YOUR TRIPS" title="My bookings" sub="Upcoming, completed and cancelled trips." />
       <div className="sorts">
         {TABS.map(([k, label]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}
       </div>
