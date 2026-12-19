@@ -36,31 +36,38 @@ export function resetBase() {
 }
 
 // Every call returns the same shape so the UI (and the debug panel) can show it as-is.
-export async function call(path, params = {}) {
+async function request(method, path, params = {}, body = undefined, headers = {}) {
   const qs = new URLSearchParams(
     Object.entries(params).filter(([, v]) => v !== "" && v != null && v !== false)
   ).toString();
   const url = `${BASE}${path}${qs ? "?" + qs : ""}`;
   const started = performance.now();
+  const sent = body === undefined ? headers : { "Content-Type": "application/json", ...headers };
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, {
+      method,
+      headers: sent,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
     const text = await res.text();
-    let body = text;
+    let parsed = text;
     try {
-      body = JSON.parse(text);
+      parsed = JSON.parse(text);
     } catch {
       /* not JSON */
     }
     return {
+      method,
       ok: res.ok,
       status: res.status,
       ms: Math.round(performance.now() - started),
       url,
       requestId: res.headers.get("X-Request-Id"),
-      body,
+      body: parsed,
     };
   } catch (e) {
     return {
+      method,
       ok: false,
       status: 0,
       ms: Math.round(performance.now() - started),
@@ -70,6 +77,13 @@ export async function call(path, params = {}) {
       error: "Cannot reach the backend. Start it with run-backend.bat and open the link it prints.",
     };
   }
+}
+
+export const call = (path, params = {}, headers = {}) => request("GET", path, params, undefined, headers);
+export const send = (method, path, body = {}, headers = {}) => request(method, path, {}, body, headers);
+
+export function errorCode(r) {
+  return (r.body && r.body.error && r.body.error.code) || "";
 }
 
 export function errorText(r) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { call, errorText, BASE, usingCustomBase, resetBase } from "./api.js";
+import { call, send, errorText, BASE, usingCustomBase, resetBase } from "./api.js";
+import { Checkout, BookingPanel } from "./Booking.jsx";
 
 const pad = (n) => String(n).padStart(2, "0");
 function localDate(offsetDays) {
@@ -144,13 +145,14 @@ const DECK = { lower: "Lower deck", upper: "Upper deck" };
  * grid column = row and grid row = column. Only "available" seats can be picked. Seats reserved
  * for women or men stay locked until passenger details exist. Nothing is booked from here.
  */
-function SeatPanel({ trip, run }) {
+function SeatPanel({ trip, run, exec, config, onBooked }) {
   const [map, setMap] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState([]);
   const [board, setBoard] = useState(trip.boardingPoints[0]?.id ?? "");
   const [drop, setDrop] = useState(trip.droppingPoints[0]?.id ?? "");
+  const [step, setStep] = useState("seats");
 
   const load = async () => {
     setLoading(true);
@@ -200,6 +202,26 @@ function SeatPanel({ trip, run }) {
         <div className="error">{error}</div>
         <button className="link" onClick={load}>Try again</button>
       </div>
+    );
+
+  if (step === "details")
+    return (
+      <Checkout
+        trip={trip}
+        seats={picked.map((n) => bySeat.get(n))}
+        board={board}
+        drop={drop}
+        exec={exec}
+        onBack={() => {
+          setStep("seats");
+          load();
+        }}
+        onBooked={(data) => {
+          setPicked([]);
+          setStep("seats");
+          onBooked(data);
+        }}
+      />
     );
 
   return (
@@ -314,16 +336,25 @@ function SeatPanel({ trip, run }) {
             </>
           )}
         </div>
-        <button className="primary" disabled title="Passenger details and payment come in a later step">
+        <button
+          className="primary"
+          disabled={picked.length === 0 || !config?.bookingEnabled}
+          title={config?.bookingEnabled ? "" : "Booking is switched off on this server"}
+          onClick={() => setStep("details")}
+        >
           Continue
         </button>
       </div>
-      <div className="muted small">Passenger details, payment and booking are not built yet, so nothing is reserved.</div>
+      <div className="muted small">
+        {config?.bookingEnabled
+          ? "Next you enter passenger details, and the seats are held for a few minutes. Payment is not built yet."
+          : "Booking is switched off on this server because it uses real Vaagai data, so you can look but not book."}
+      </div>
     </div>
   );
 }
 
-function TripCard({ trip, run }) {
+function TripCard({ trip, run, exec, config, onBooked }) {
   const [open, setOpen] = useState(false);
   const [seatsOpen, setSeatsOpen] = useState(false);
   const nextDay = day(trip.arrival) !== day(trip.departure);
@@ -361,7 +392,7 @@ function TripCard({ trip, run }) {
           </button>
         </div>
       </div>
-      {seatsOpen && <SeatPanel trip={trip} run={run} />}
+      {seatsOpen && <SeatPanel trip={trip} run={run} exec={exec} config={config} onBooked={onBooked} />}
       {open && (
         <div className="details">
           <div>
@@ -438,12 +469,56 @@ export default function App() {
   const [error, setError] = useState("");
   const [health, setHealth] = useState("checking");
   const [log, setLog] = useState([]);
+  const [config, setConfig] = useState(null);
+  const [booking, setBooking] = useState(null); // { data, token, receivedAt }
 
   const run = async (path, params) => {
     const r = await call(path, params);
     setLog((l) => [r, ...l].slice(0, 12));
     return r;
   };
+
+  // Any request, logged. `run` above is for searches, this one also sends bodies and headers.
+  const exec = async (method, path, body, headers = {}) => {
+    const r = method === "GET" ? await call(path, {}, headers) : await send(method, path, body ?? {}, headers);
+    setLog((l) => [r, ...l].slice(0, 12));
+    return r;
+  };
+  const SAVED = "soundbus.booking";
+  const onBooked = (data) => {
+    const { accessToken, ...rest } = data;
+    setBooking({ data: rest, token: accessToken, receivedAt: Date.now() });
+    try {
+      sessionStorage.setItem(SAVED, JSON.stringify({ id: rest.id, token: accessToken }));
+    } catch {
+      /* private mode: the booking just will not survive a refresh */
+    }
+  };
+  const closeBooking = () => {
+    setBooking(null);
+    try {
+      sessionStorage.removeItem(SAVED);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  // what the backend allows, and the booking from before a page refresh
+  useEffect(() => {
+    call("/config").then((r) => r.ok && setConfig(r.body));
+    (async () => {
+      let saved = null;
+      try {
+        saved = JSON.parse(sessionStorage.getItem(SAVED) || "null");
+      } catch {
+        /* ignore */
+      }
+      if (!saved) return;
+      const r = await call(`/bookings/${saved.id}`, {}, { "X-Booking-Token": saved.token });
+      if (r.ok) setBooking({ data: r.body, token: saved.token, receivedAt: Date.now() });
+      else sessionStorage.removeItem(SAVED);
+    })();
+  }, []);
 
   // backend status
   useEffect(() => {
@@ -633,6 +708,8 @@ export default function App() {
         {error && <div className="error">{error}</div>}
       </section>
 
+      {booking && <BookingPanel booking={booking} onUpdate={setBooking} onClose={closeBooking} exec={exec} />}
+
       {trips && (
         <section>
           <h2>
@@ -644,7 +721,7 @@ export default function App() {
             </div>
           )}
           {trips.map((t) => (
-            <TripCard key={t.tripKey} trip={t} run={run} />
+            <TripCard key={t.tripKey} trip={t} run={run} exec={exec} config={config} onBooked={onBooked} />
           ))}
         </section>
       )}
