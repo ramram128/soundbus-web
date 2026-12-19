@@ -172,6 +172,18 @@ function SeatPanel({ trip, run }) {
   }, [trip.tripKey]);
 
   const bySeat = useMemo(() => new Map((map?.seats ?? []).map((x) => [x.number, x])), [map]);
+
+  // Per deck: the cells to draw, and where each column of the layout lands on screen. Columns with
+  // nothing to draw are dropped, because some buses leave empty filler cells after every berth.
+  const layouts = useMemo(() => {
+    const out = {};
+    for (const deck of map?.decks ?? []) {
+      const cells = map.seats.filter((x) => x.deck === deck && (x.number || x.status === "washroom"));
+      const used = [...new Set(cells.map((x) => x.column))].sort((a, b) => a - b);
+      out[deck] = { cells, lane: new Map(used.map((c, i) => [c, i + 1])) };
+    }
+    return out;
+  }, [map]);
   const toggle = (seat) => {
     setPicked((p) => {
       if (p.includes(seat.number)) return p.filter((n) => n !== seat.number);
@@ -203,14 +215,16 @@ function SeatPanel({ trip, run }) {
       </div>
       <div className="legend">
         {[
-          ["s-available", "Available"],
-          ["s-picked", "Selected"],
-          ["s-booked", "Booked"],
-          ["s-female", "Women only"],
-          ["s-male", "Men only"],
-        ].map(([c, t]) => (
-          <span key={c}>
-            <i className={`seat ${c}`} /> {t}
+          ["s-available chair", "Available"],
+          ["s-picked chair", "Selected"],
+          ["s-booked chair", "Booked"],
+          ["s-female chair", "Women only"],
+          ["s-male chair", "Men only"],
+          ["s-available chair", "Seater"],
+          ["s-available sleeper", "Sleeper"],
+        ].map(([c, t], i) => (
+          <span key={i}>
+            <i className={`seat mini ${c}`} /> {t}
           </span>
         ))}
       </div>
@@ -218,15 +232,28 @@ function SeatPanel({ trip, run }) {
       <div className="decks">
         {map.decks.map((deck) => (
           <div key={deck} className="deck">
-            <div className="deckname">{map.decks.length > 1 ? DECK[deck] ?? deck : "Seats"}</div>
+            <div className="deckhead">
+              <span className="deckname">{map.decks.length > 1 ? DECK[deck] ?? deck : "Seats"}</span>
+              {deck === map.decks[0] && (
+                <svg className="wheel" viewBox="0 0 24 24" width="24" height="24" aria-label="Driver">
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+                  <path d="M12 14.2V21M9.9 11 3.6 9.4M14.1 11l6.3-1.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              )}
+            </div>
             <div className="front">▲ front</div>
             <div
               className="seatgrid"
-              style={{ gridTemplateColumns: `repeat(${map.rows}, 40px)`, gridAutoRows: "40px" }}
+              style={{ gridTemplateColumns: `repeat(${map.rows}, 42px)` }}
             >
-              {map.seats
-                .filter((x) => x.deck === deck && x.number)
-                .map((x) => {
+              {layouts[deck].cells.map((x) => {
+                  if (!x.number)
+                    return (
+                      <div key={`wc-${x.row}-${x.column}`} className="wc" style={{ gridColumn: x.row, gridRow: layouts[deck].lane.get(x.column) }} title="Washroom">
+                        WC
+                      </div>
+                    );
                   const chosen = picked.includes(x.number);
                   const open = x.status === "available";
                   const cls = chosen ? "s-picked" : `s-${x.status}`;
@@ -238,13 +265,13 @@ function SeatPanel({ trip, run }) {
                   return (
                     <button
                       key={x.number}
-                      className={`seat ${cls} ${x.kind === "sleeper" ? "sleeper" : ""}`}
-                      style={{ gridColumn: x.row, gridRow: x.column }}
+                      className={`seat ${cls} ${x.kind === "sleeper" ? "sleeper" : "chair"}`}
+                      style={{ gridColumn: x.row, gridRow: layouts[deck].lane.get(x.column) }}
                       disabled={!open}
                       title={`${x.kind === "sleeper" ? "Sleeper" : "Seat"} ${x.number} · ₹${x.fare}${why ? " · " + why : ""}`}
                       onClick={() => toggle(x)}
                     >
-                      {x.number}
+                      <span className="num">{x.number}</span>
                     </button>
                   );
                 })}

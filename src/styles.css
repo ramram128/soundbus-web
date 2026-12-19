@@ -73,19 +73,34 @@ h4 { margin: 0 0 6px; font-size: 13px; color: var(--brand); }
 .seatpanel { border-top: 1px dashed var(--line); background: #fafbfd; padding: 14px; }
 .seathead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
-.legend .seat { display: inline-block; width: 16px; height: 16px; vertical-align: -3px; cursor: default; padding: 0; }
 .decks { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
 .deck { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px 14px; }
 .deckname { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
 .front { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 6px; }
-.seatgrid { display: grid; gap: 6px; justify-content: center; }
-.seat { border: 1.5px solid #94a3b8; border-radius: 6px; background: #fff; font-size: 12px; font-weight: 600; color: var(--ink); cursor: pointer; padding: 0; }
-.seat.sleeper { border-radius: 4px 4px 10px 10px; }
-.seat.s-available:hover { border-color: #16a34a; }
-.seat.s-picked { background: #16a34a; border-color: #15803d; color: #fff; }
-.seat.s-booked { background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8; cursor: not-allowed; }
-.seat.s-female { background: #fce7f3; border-color: #f9a8d4; color: #9d174d; cursor: not-allowed; }
-.seat.s-male { background: #dbeafe; border-color: #93c5fd; color: #1e40af; cursor: not-allowed; }
+.deckhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 2px; color: var(--muted); }
+.wheel { flex: none; }
+.seatgrid { display: grid; gap: 8px; justify-content: center; align-items: center; justify-items: center; grid-auto-rows: minmax(42px, auto); }
+/* Every state sets two colours: the outline/accent (--tone) and the fill (--fill). */
+.seat { --tone: #94a3b8; --fill: #fff; --ink: var(--ink-strong, #1f2937); position: relative; width: 42px; height: 42px; padding: 0; border: 1.5px solid var(--tone); background: var(--fill); color: var(--ink); font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; }
+.seat .num { position: relative; z-index: 1; }
+/* Seater: a chair with a backrest and two armrests. */
+.seat.chair { border-radius: 10px 10px 6px 6px; padding-bottom: 5px; box-shadow: inset 4px 0 0 -2px var(--tone), inset -4px 0 0 -2px var(--tone); }
+.seat.chair::before { content: ""; position: absolute; top: 4px; left: 7px; right: 7px; height: 11px; border-radius: 6px 6px 3px 3px; background: var(--tone); opacity: .38; }
+/* Sleeper: a long berth lying along the bus, with a pillow at the head. */
+.seat.sleeper { height: 82px; border-radius: 9px; align-items: center; }
+.seat.sleeper::before { content: ""; position: absolute; top: 6px; left: 8px; right: 8px; height: 13px; border-radius: 7px; background: var(--tone); opacity: .38; }
+.seat.sleeper .num { margin-top: 18px; }
+.seat.s-available:hover { --tone: #16a34a; }
+.seat.s-picked { --tone: #15803d; --fill: #16a34a; --ink: #fff; }
+.seat.s-picked::before { background: #fff; opacity: .55; }
+.seat.s-booked { --tone: #cbd5e1; --fill: #e5e7eb; --ink: #94a3b8; cursor: not-allowed; }
+.seat.s-female { --tone: #f472b6; --fill: #fce7f3; --ink: #9d174d; cursor: not-allowed; }
+.seat.s-male { --tone: #60a5fa; --fill: #dbeafe; --ink: #1e40af; cursor: not-allowed; }
+.wc { width: 42px; height: 42px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--muted); border: 1.5px dashed #cbd5e1; border-radius: 8px; background: #f8fafc; }
+.legend .seat.mini { display: inline-flex; width: 18px; height: 18px; vertical-align: -4px; cursor: default; box-shadow: none; padding: 0; border-width: 1.5px; }
+.legend .seat.mini::before { display: none; }
+.legend .seat.mini.chair { border-radius: 5px 5px 3px 3px; }
+.legend .seat.mini.sleeper { width: 14px; height: 26px; border-radius: 5px; vertical-align: -9px; }
 .pickup { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
 .summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) { .pickup { grid-template-columns: 1fr; } }
