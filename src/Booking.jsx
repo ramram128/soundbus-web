@@ -5,7 +5,6 @@ const clock = (iso) => iso.slice(11, 16);
 const rupees = (v) =>
   `₹${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const NAME = /^[A-Za-z][A-Za-z .'-]{0,59}$/;
-const MOBILE = /^[6-9][0-9]{9}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const newKey = () =>
   (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replaceAll("-", "");
@@ -16,13 +15,21 @@ const WHY = {
   BOOKING_DISABLED: "Booking is switched off on this server because it uses real Vaagai data.",
   TRIP_EXPIRED: "This search is too old. Search again.",
   GENDER_RULE: "A women-only or men-only seat needs a passenger of that gender.",
+  UNAUTHORIZED: "Please log in again.",
+  PAYMENTS_DISABLED: "Payments are not set up on this server yet.",
+  TEST_PAYMENT_BLOCKED: "This server uses test payments and the real bus supplier, so paying is switched off to avoid buying real tickets with test money.",
+  HOLD_EXPIRED: "The seat hold ran out. Close this and pick the seats again.",
+  PAYMENT_MISMATCH: "The payment could not be verified. If money was taken it will be refunded.",
+  PAYMENT_NOT_DONE: "The payment is not complete yet. Try again in a moment.",
+  PAYMENT_GATEWAY: "The payment service had a problem. Nothing was lost: try again, or check your booking in a minute.",
+  PAYMENT_TIMEOUT: "The payment service was slow. Check your booking in a minute before paying again.",
 };
 const explain = (r) => WHY[errorCode(r)] || errorText(r);
 
 /* Step 2 of 3: who is travelling. Nothing is held until the button is pressed. */
-export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
-  const [mobile, setMobile] = useState("");
-  const [email, setEmail] = useState("");
+export function Checkout({ trip, seats, board, drop, exec, user, saved, onBooked, onBack }) {
+  const [email, setEmail] = useState(user.email || "");
+  const [remember, setRemember] = useState(true);
   const [people, setPeople] = useState(() =>
     Object.fromEntries(
       seats.map((s) => [s.number, { name: "", age: "", gender: s.status === "female" ? "Female" : s.status === "male" ? "Male" : "" }])
@@ -34,7 +41,6 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
 
   const set = (n, field, v) => setPeople((p) => ({ ...p, [n]: { ...p[n], [field]: v } }));
   const problems = [];
-  if (!MOBILE.test(mobile)) problems.push("Enter a 10 digit mobile number");
   if (!EMAIL.test(email)) problems.push("Enter a valid email");
   for (const s of seats) {
     const p = people[s.number];
@@ -51,7 +57,6 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
       tripKey: trip.tripKey,
       boardingPointId: board,
       droppingPointId: drop,
-      mobile,
       email: email.trim(),
       passengers: seats.map((s) => ({
         seat: s.number,
@@ -66,8 +71,20 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
     setBusy(true);
     const r = await exec("POST", "/bookings", body, { "Idempotency-Key": attempt.current.key });
     setBusy(false);
-    if (r.ok) onBooked(r.body);
-    else setError(explain(r));
+    if (r.ok) {
+      if (remember) {
+        // Keep these passengers for next time. A failure here must never get in the way of the booking.
+        for (const s of seats) {
+          const p = people[s.number];
+          exec("POST", "/passengers", { name: p.name.trim(), age: Number(p.age), gender: p.gender });
+        }
+      }
+      onBooked(r.body);
+    } else setError(explain(r));
+  };
+  const fill = (number, id) => {
+    const found = saved.find((x) => x.id === id);
+    if (found) setPeople((p) => ({ ...p, [number]: { name: found.name, age: String(found.age), gender: found.gender } }));
   };
 
   return (
@@ -87,6 +104,17 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
           return (
             <div className="person" key={s.number}>
               <div className="pseat">Seat {s.number}</div>
+              {saved.length > 0 && (
+                <label className="field saved">
+                  <span>Saved passenger</span>
+                  <select value="" onChange={(e) => fill(s.number, e.target.value)}>
+                    <option value="">Choose…</option>
+                    {saved.map((x) => (
+                      <option key={x.id} value={x.id}>{x.name}, {x.age}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label className="field">
                 <span>Name</span>
                 <input value={p.name} maxLength={60} onChange={(e) => set(s.number, "name", e.target.value)} />
@@ -111,14 +139,18 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
 
       <div className="pickup">
         <label className="field">
-          <span>Mobile number</span>
-          <input inputMode="numeric" value={mobile} maxLength={10} placeholder="10 digits" onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} />
+          <span>Mobile number (your login)</span>
+          <input value={user.mobile} disabled />
         </label>
         <label className="field">
           <span>Email</span>
           <input type="email" value={email} maxLength={120} placeholder="for the ticket" onChange={(e) => setEmail(e.target.value)} />
         </label>
       </div>
+      <label className="check" style={{ marginTop: 10 }}>
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        Save these passengers for next time
+      </label>
 
       {error && <div className="error">{error}</div>}
       <div className="summary">
@@ -133,17 +165,40 @@ export function Checkout({ trip, seats, board, drop, exec, onBooked, onBack }) {
 
 const CHIP = {
   SEATS_HELD: ["Seats held", "warn"],
+  PAYMENT_PENDING: ["Awaiting payment", "warn"],
+  PAID: ["Paid", "warn"],
   CONFIRMING: ["Confirming…", "warn"],
   CONFIRMED: ["Confirmed", "good"],
   CANCELLED: ["Cancelled", "muted"],
+  REFUND_PENDING: ["Refund in progress", "warn"],
+  REFUNDED: ["Refunded", "muted"],
   EXPIRED: ["Hold expired", "bad"],
   FAILED: ["Failed", "bad"],
 };
 
-/* The booking after the hold: countdown, confirm, ticket, driver, and per-seat cancel. */
-export function BookingPanel({ booking, onUpdate, onClose, exec }) {
-  const { data: b, token, receivedAt } = booking;
-  const auth = { "X-Booking-Token": token };
+// Razorpay's Checkout script is loaded only when someone pays.
+let checkoutLoading = null;
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve();
+  if (!checkoutLoading) {
+    checkoutLoading = new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "https://checkout.razorpay.com/v1/checkout.js";
+      el.async = true;
+      el.onload = resolve;
+      el.onerror = () => {
+        checkoutLoading = null;
+        reject(new Error("Could not load the payment window"));
+      };
+      document.body.appendChild(el);
+    });
+  }
+  return checkoutLoading;
+}
+
+/* The booking after the hold: countdown, pay, ticket, driver, and per-seat cancel with a refund. */
+export function BookingPanel({ booking, onUpdate, onClose, exec, config }) {
+  const { data: b, receivedAt } = booking;
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -151,15 +206,15 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
   const [quote, setQuote] = useState(null); // { seat, result }
   const base = `/bookings/${b.id}`;
 
-  const apply = (data) => onUpdate({ ...booking, data, receivedAt: Date.now() });
+  const apply = (data) => onUpdate({ data, receivedAt: Date.now() });
   const refresh = async (path = "") => {
-    const r = await exec("GET", base + path, undefined, auth);
+    const r = await exec("GET", base + path);
     if (r.ok) apply(r.body);
     else setError(explain(r));
     return r;
   };
 
-  const holding = b.status === "SEATS_HELD";
+  const holding = b.status === "SEATS_HELD" || b.status === "PAYMENT_PENDING";
   const left = holding ? Math.max(0, b.secondsLeft - Math.floor((now - receivedAt) / 1000)) : 0;
   useEffect(() => {
     if (!holding) return undefined;
@@ -170,19 +225,77 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
     if (holding && left === 0) refresh();
   }, [holding, left === 0]);
 
-  // Once confirmed, check the ticket with the supplier and look for driver details.
+  // Once confirmed, look for driver details.
   useEffect(() => {
     if (b.status !== "CONFIRMED") return;
     (async () => {
-      const r = await exec("GET", base + "/driver", undefined, auth);
+      const r = await exec("GET", base + "/driver");
       if (r.ok) setDriver(r.body);
     })();
   }, [b.status]);
 
-  const confirm = async () => {
+  const pay = async () => {
+    setError("");
+    setBusy("pay");
+    const o = await exec("POST", base + "/pay", {});
+    if (!o.ok) {
+      setBusy("");
+      setError(explain(o));
+      return;
+    }
+    try {
+      await loadCheckout();
+    } catch (e) {
+      setBusy("");
+      setError(e.message);
+      return;
+    }
+    refresh(); // the booking now says "awaiting payment"
+    const info = o.body;
+    const box = new window.Razorpay({
+      key: info.keyId,
+      amount: info.amount,
+      currency: info.currency,
+      name: "Sound Bus",
+      description: `${b.trip.origin} to ${b.trip.destination}, seats ${b.passengers.map((p) => p.seat).join(", ")}`,
+      order_id: info.orderId,
+      prefill: { contact: "+91" + info.prefill.contact, email: info.prefill.email, name: info.prefill.name },
+      theme: { color: "#0f3d6e" },
+      modal: { ondismiss: () => setBusy((x) => (x === "pay" ? "" : x)) },
+      handler: async (done) => {
+        // Razorpay says it is paid. The server checks that with Razorpay itself before confirming anything.
+        setBusy("verify");
+        const r = await exec("POST", base + "/pay/verify", {
+          razorpayOrderId: done.razorpay_order_id,
+          razorpayPaymentId: done.razorpay_payment_id,
+          razorpaySignature: done.razorpay_signature,
+        });
+        setBusy("");
+        if (r.ok) apply(r.body);
+        else {
+          setError(explain(r) + " Your booking status below is refreshed.");
+          refresh();
+        }
+      },
+    });
+    box.on("payment.failed", (f) => {
+      setBusy("");
+      setError(`Payment failed${f?.error?.description ? ": " + f.error.description : ""}. You can try again while the seats are held.`);
+    });
+    box.open();
+  };
+  const confirmDemo = async () => {
     setError("");
     setBusy("confirm");
-    const r = await exec("POST", base + "/confirm", {}, auth);
+    const r = await exec("POST", base + "/confirm", {});
+    setBusy("");
+    if (r.ok) apply(r.body);
+    else setError(explain(r));
+  };
+  const recheck = async () => {
+    setError("");
+    setBusy("recheck");
+    const r = await exec("POST", base + "/recheck", {});
     setBusy("");
     if (r.ok) apply(r.body);
     else setError(explain(r));
@@ -190,7 +303,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
   const preview = async (seat) => {
     setError("");
     setBusy("quote");
-    const r = await exec("POST", base + "/cancel/preview", { seat }, auth);
+    const r = await exec("POST", base + "/cancel/preview", { seat });
     setBusy("");
     if (r.ok) setQuote({ seat, result: r.body });
     else setError(explain(r));
@@ -198,7 +311,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
   const cancel = async (seat) => {
     setError("");
     setBusy("cancel");
-    const r = await exec("POST", base + "/cancel", { seat }, auth);
+    const r = await exec("POST", base + "/cancel", { seat });
     setBusy("");
     setQuote(null);
     if (r.ok) apply(r.body.booking);
@@ -208,7 +321,9 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
   const [label, tone] = CHIP[b.status] || [b.status, "muted"];
   const mm = String(Math.floor(left / 60)).padStart(2, "0");
   const ss = String(left % 60).padStart(2, "0");
-  const refunded = b.cancellations.reduce((s, c) => s + Math.round(parseFloat(c.refund) * 100), 0);
+  const pay_ = b.payment;
+  const refunded = (pay_?.refunds ?? []).reduce((sum, r) => sum + Math.round(parseFloat(r.amount) * 100), 0);
+  const paid = pay_ && pay_.status !== "CREATED";
 
   return (
     <section className="card booking">
@@ -216,7 +331,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
         <h3 style={{ margin: 0 }}>
           Your booking <span className={`chip ${tone}`}>{label}</span>
         </h3>
-        <button className="link" onClick={onClose}>{b.status === "SEATS_HELD" ? "Close (hold stays until it ends)" : "Close"}</button>
+        <button className="link" onClick={onClose}>{holding ? "Close (the hold stays until it ends)" : "Close"}</button>
       </div>
 
       <div className="grid2">
@@ -233,6 +348,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
         <div className="amounts">
           <div className="price">{rupees(b.amounts.total)}</div>
           <div className="muted small">Fare {rupees(b.amounts.fare)}{Number(b.amounts.tax) ? ` (includes ${rupees(b.amounts.tax)} tax)` : ""}</div>
+          {paid && <div className="small good-text">Paid {rupees(pay_.amount)}</div>}
           {refunded > 0 && <div className="small good-text">Refunded so far: {rupees(refunded / 100)}</div>}
         </div>
       </div>
@@ -265,6 +381,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
         <div className="quote">
           <b>Cancel seat {quote.seat}?</b> Fare {rupees(quote.result.fare)} · charge {rupees(quote.result.charge)} ·{" "}
           <b>refund {rupees(quote.result.refund)}</b>
+          {paid && Number(quote.result.refund) > 0 && <div className="muted small">The refund goes back to the card or account you paid with.</div>}
           <div className="row-actions">
             <button className="danger" disabled={busy === "cancel"} onClick={() => cancel(quote.seat)}>
               {busy === "cancel" ? "Cancelling…" : "Yes, cancel this seat"}
@@ -277,26 +394,65 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
       {holding && (
         <div className="holdbar">
           <div>
-            Seats are held for <b className={left < 60 ? "bad-text" : ""}>{mm}:{ss}</b>. Confirm before the time ends.
+            Seats are held for <b className={left < 60 ? "bad-text" : ""}>{mm}:{ss}</b>.
+            {left < 30 ? " Too little time left to pay. Close this and pick the seats again." : " Pay before the time ends."}
+            {config?.paymentsEnabled && (
+              <div className="muted small">Test mode: card 4111 1111 1111 1111, any future date, any 3 digit CVV, any OTP.</div>
+            )}
           </div>
-          {b.canConfirmWithoutPayment ? (
-            <button className="primary" disabled={busy === "confirm" || left === 0} onClick={confirm}>
+          {busy === "verify" ? (
+            <span className="muted">Confirming your payment…</span>
+          ) : config?.paymentsEnabled ? (
+            <button className="primary" disabled={busy === "pay" || left < 30} onClick={pay}>
+              {busy === "pay" ? "Opening payment…" : `Pay ${rupees(b.amounts.total)}`}
+            </button>
+          ) : b.canConfirmWithoutPayment ? (
+            <button className="primary" disabled={busy === "confirm" || left === 0} onClick={confirmDemo}>
               {busy === "confirm" ? "Confirming…" : "Confirm booking (demo, no payment)"}
             </button>
           ) : (
-            <button className="primary" disabled title="Payment is not built yet">Pay (coming next)</button>
+            <button className="primary" disabled title="Payments are not set up">Payments not set up</button>
           )}
         </div>
       )}
-      {b.status === "EXPIRED" && <div className="error">The hold ran out. Close this and pick the seats again.</div>}
-      {b.status === "FAILED" && <div className="error">The booking failed. Nothing was charged. Close this and try again.</div>}
       {b.status === "CONFIRMING" && (
         <div className="holdbar">
-          <div>The supplier has not answered yet. Check again to see if the ticket went through.</div>
-          <button className="primary" disabled={busy === "confirm"} onClick={confirm}>Check and confirm</button>
+          <div>
+            {paid
+              ? "Your payment was received. We are waiting for the bus operator to confirm the seats. If they cannot, you are refunded automatically."
+              : "The bus operator has not answered yet."}
+          </div>
+          <button className="primary" disabled={busy === "recheck"} onClick={recheck}>
+            {busy === "recheck" ? "Checking…" : "Check again"}
+          </button>
         </div>
       )}
+      {(b.status === "REFUNDED" || b.status === "REFUND_PENDING") && (
+        <div className="notice">
+          {b.status === "REFUNDED"
+            ? "The booking could not be completed, so your payment was refunded to the card or account you paid with. Banks can take a few working days to show it."
+            : "The booking could not be completed. Your refund is on its way."}
+        </div>
+      )}
+      {b.status === "EXPIRED" && <div className="error">The hold ran out. Close this and pick the seats again.{paid ? " If you paid, the money is refunded." : ""}</div>}
+      {b.status === "FAILED" && <div className="error">The booking failed. Close this and try again.</div>}
       {error && <div className="error">{error}</div>}
+
+      {pay_ && (
+        <div className="paylines">
+          <h4>Payment</h4>
+          <div className="small">
+            {pay_.status === "CREATED" ? "Started" : "Paid"} {rupees(pay_.amount)} with Razorpay
+            {pay_.paymentId ? <span className="muted"> · ref {pay_.paymentId}</span> : null}
+          </div>
+          {pay_.refunds.map((r, i) => (
+            <div className="small" key={i}>
+              Refund {rupees(r.amount)}{r.seats.length ? ` for seat ${r.seats.join(", ")}` : " of the full payment"} ·{" "}
+              <span className={r.status === "PROCESSED" ? "good-text" : "muted"}>{r.status.toLowerCase()}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {b.status === "CONFIRMED" && (
         <div className="grid2 ticketinfo">
@@ -323,9 +479,7 @@ export function BookingPanel({ booking, onUpdate, onClose, exec }) {
           </div>
         </div>
       )}
-      <div className="muted small">
-        Your booking link is private to this browser. Booking id {b.id.slice(0, 8)}…
-      </div>
+      <div className="muted small">Booking id {b.id.slice(0, 8)}… · only you can see this booking</div>
     </section>
   );
 }

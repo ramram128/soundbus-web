@@ -1,3 +1,5 @@
+import { getToken } from "./auth.js";
+
 const DEFAULT_BASE = import.meta.env.VITE_API_BASE ?? "/api";
 
 // run-backend.bat prints a link like  https://soundbus-web.vercel.app/?api=https://xxxx.trycloudflare.com
@@ -42,7 +44,9 @@ async function request(method, path, params = {}, body = undefined, headers = {}
   ).toString();
   const url = `${BASE}${path}${qs ? "?" + qs : ""}`;
   const started = performance.now();
-  const sent = body === undefined ? headers : { "Content-Type": "application/json", ...headers };
+  const token = getToken();
+  const login = token ? { Authorization: `Bearer ${token}` } : {};
+  const sent = body === undefined ? { ...login, ...headers } : { "Content-Type": "application/json", ...login, ...headers };
   try {
     const res = await fetch(url, {
       method,
