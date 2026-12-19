@@ -2,17 +2,19 @@ import { useEffect, useState } from "react";
 import { setToken } from "../auth.js";
 import { explain } from "../format.js";
 
-const MOBILE = /^[6-9][0-9]{9}$/;
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* Log in with a mobile number and a 6 digit code. In test mode the server returns the code, so it is shown. */
+/* Log in with an email address and a 6 digit code. In test mode the server also returns the code, so it is shown. */
 export function LoginModal({ exec, onLoggedIn, onClose }) {
-  const [step, setStep] = useState("mobile");
-  const [mobile, setMobile] = useState("");
+  const [step, setStep] = useState("email");
+  const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [devOtp, setDevOtp] = useState("");
+  const [emailed, setEmailed] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [wait, setWait] = useState(0);
+  const address = email.trim();
 
   useEffect(() => {
     if (wait <= 0) return undefined;
@@ -28,10 +30,11 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
   const ask = async () => {
     setError("");
     setBusy(true);
-    const r = await exec("POST", "/auth/otp/request", { mobile });
+    const r = await exec("POST", "/auth/otp/request", { email: address });
     setBusy(false);
     if (r.ok) {
       setDevOtp(r.body.devOtp || "");
+      setEmailed(r.body.devOtp ? r.body.emailSent === true : true);
       setOtp("");
       setStep("code");
       setWait(30);
@@ -40,7 +43,7 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
   const check = async () => {
     setError("");
     setBusy(true);
-    const r = await exec("POST", "/auth/otp/verify", { mobile, otp });
+    const r = await exec("POST", "/auth/otp/verify", { email: address, otp });
     setBusy(false);
     if (r.ok) {
       setToken(r.body.token);
@@ -53,33 +56,34 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
       <div className="modal" role="dialog" aria-label="Log in">
         <button className="x" onClick={onClose} aria-label="Close">×</button>
         <h2>Log in or sign up</h2>
-        {step === "mobile" ? (
+        {step === "email" ? (
           <>
-            <p className="muted">Enter your mobile number. We send a 6 digit code.</p>
+            <p className="muted">Enter your email address. We email you a 6 digit code.</p>
             <label className="field">
-              <span>Mobile number</span>
-              <div className="prefix"><i>+91</i>
-                <input
-                  autoFocus
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="10 digit number"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                  onKeyDown={(e) => e.key === "Enter" && MOBILE.test(mobile) && !busy && ask()}
-                />
-              </div>
+              <span>Email address</span>
+              <input
+                autoFocus
+                type="email"
+                autoComplete="email"
+                maxLength={120}
+                placeholder="name@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && EMAIL.test(address) && !busy && ask()}
+              />
             </label>
-            <button className="btn big" disabled={!MOBILE.test(mobile) || busy} onClick={ask}>
+            <button className="btn big" disabled={!EMAIL.test(address) || busy} onClick={ask}>
               {busy ? "Sending…" : "Send code"}
             </button>
           </>
         ) : (
           <>
-            <p className="muted">We sent a code to +91 {mobile}. It works for 5 minutes.</p>
+            <p className="muted">
+              {emailed ? <>We emailed a code to <b>{address}</b>.</> : <>Enter the code for <b>{address}</b>.</>} It works for 5 minutes.
+            </p>
             {devOtp && (
               <div className="devotp">
-                Test mode: no SMS is sent. Your code is <b className="devcode">{devOtp}</b>{" "}
+                Test mode{emailed ? "" : ": no email is sent"}. Your code is <b className="devcode">{devOtp}</b>{" "}
                 <button className="link" onClick={() => setOtp(devOtp)}>Fill it in</button>
               </div>
             )}
@@ -88,6 +92,7 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
               <input
                 autoFocus
                 inputMode="numeric"
+                autoComplete="one-time-code"
                 maxLength={6}
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
@@ -98,7 +103,7 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
               {busy ? "Checking…" : "Log in"}
             </button>
             <div className="row between small">
-              <button className="link" onClick={() => setStep("mobile")}>← Change number</button>
+              <button className="link" onClick={() => setStep("email")}>← Change email</button>
               <button className="link" disabled={wait > 0 || busy} onClick={ask}>
                 {wait > 0 ? `Send again in ${wait}s` : "Send a new code"}
               </button>

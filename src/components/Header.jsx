@@ -21,7 +21,7 @@ export function Header({ path }) {
             {user ? (
               <>
                 <button className="account" onClick={() => setMenu(!menu)} aria-expanded={menu}>
-                  +91 {user.mobile} <ChevronDown size={15} />
+                  <span className="account-name">{user.email}</span> <ChevronDown size={15} />
                 </button>
                 {menu && (
                   <div className="dropdown" onMouseLeave={() => setMenu(false)}>

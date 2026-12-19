@@ -338,3 +338,5 @@ input[type="range"] { width: 100%; }
   .bookgrid { grid-template-columns: 1fr; }
 }
 @media (max-width: 920px) { .desktop-break { display: none; } }
+.account-name { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) { .account-name { max-width: 110px; } }

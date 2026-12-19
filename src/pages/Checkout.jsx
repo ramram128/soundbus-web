@@ -7,6 +7,7 @@ import { preloadCheckout } from "../payment.js";
 
 const NAME = /^[A-Za-z][A-Za-z .'-]{0,59}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MOBILE = /^[6-9][0-9]{9}$/;
 
 export default function Checkout({ query }) {
   const { exec, user, saved, requireLogin, loadSaved } = useApp();
@@ -14,6 +15,7 @@ export default function Checkout({ query }) {
   const wanted = useMemo(() => seatsCsv.split(",").filter(Boolean), [seatsCsv]);
   const [data, setData] = useState({ trip: null, seats: [], error: "", loading: true });
   const [email, setEmail] = useState("");
+  const [mobile, setMobile] = useState("");
   const [people, setPeople] = useState({});
   const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -42,6 +44,7 @@ export default function Checkout({ query }) {
   }, [tripKey, seatsCsv]);
   useEffect(() => {
     if (user && !email) setEmail(user.email || "");
+    if (user && !mobile) setMobile(user.mobile || "");
   }, [user]);
 
   const { trip, seats } = data;
@@ -56,6 +59,7 @@ export default function Checkout({ query }) {
     if (found) setPeople((p) => ({ ...p, [n]: { name: found.name, age: String(found.age), gender: found.gender } }));
   };
   const problems = [];
+  if (!MOBILE.test(mobile)) problems.push("Enter a 10 digit mobile number");
   if (!EMAIL.test(email.trim())) problems.push("Enter a valid email address");
   for (const s of seats) {
     const p = people[s.number];
@@ -79,6 +83,7 @@ export default function Checkout({ query }) {
       boardingPointId: bp,
       droppingPointId: dp,
       email: email.trim(),
+      mobile,
       passengers: seats.map((s) => ({ seat: s.number, name: people[s.number].name.trim(), age: Number(people[s.number].age), gender: people[s.number].gender })),
     };
     // The same details reuse one key, so pressing twice or retrying after a network error never holds twice.
@@ -150,10 +155,12 @@ export default function Checkout({ query }) {
 
         <section className="card">
           <b>Contact details</b>
-          <p className="muted small">Your ticket and updates go here.</p>
+          <p className="muted small">The bus crew may call this number. Your ticket is emailed here.</p>
           <div className="pgrid two">
             <label className="field"><span>Mobile number</span>
-              <input value={user ? `+91 ${user.mobile}` : "You will log in with your mobile number"} disabled />
+              <div className="prefix"><i>+91</i>
+                <input inputMode="numeric" maxLength={10} value={mobile} placeholder="10 digit number" onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))} />
+              </div>
             </label>
             <label className="field"><span>Email</span>
               <input type="email" value={email} maxLength={120} placeholder="name@example.com" onChange={(e) => setEmail(e.target.value)} />

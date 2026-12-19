@@ -12,7 +12,7 @@ A bus booking site in the spirit of redBus, talking to the Sound Bus backend (Dj
 | Ticket | `#/booking/<id>` | Payment countdown, the ticket with a Print button, cancel a seat with a refund preview, driver details |
 | My bookings | `#/bookings` | Upcoming, completed and cancelled |
 
-**Proceed to pay** holds the seats and opens Razorpay in one click. Login (mobile number and code) pops up at that moment if needed, and the click carries on afterwards.
+**Proceed to pay** holds the seats and opens Razorpay in one click. Login (email address and a 6 digit code) pops up at that moment if needed, and the click carries on afterwards.
 
 ## Efficient on purpose
 
