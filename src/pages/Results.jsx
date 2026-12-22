@@ -1,8 +1,9 @@
+﻿import { ArrowRight, BusFront, CalendarDays, SlidersHorizontal, Pencil, IndianRupee, Timer, Armchair } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SearchBar } from "../components/SearchBar.jsx";
 import { BusCard } from "../components/BusCard.jsx";
 import { useApp } from "../store.jsx";
-import { BUCKETS, addDays, bucket, clock, explain, prettyDate, today } from "../format.js";
+import { BUCKETS, hours, rupees, addDays, bucket, clock, explain, prettyDate, today } from "../format.js";
 import { navigate, qs } from "../router.js";
 import { goSearch } from "./Home.jsx";
 
@@ -103,18 +104,18 @@ export default function Results({ query }) {
           {editing ? (
             <SearchBar initial={{ from: p.from, to: p.to, date: p.date, fn: query.fn, tn: query.tn }} onSearch={goSearch} />
           ) : (
-            <div className="row between wrapmobile">
-              <div>
-                <b className="rroute">{query.fn || "From"} → {query.tn || "To"}</b>
-                <span className="muted"> · {prettyDate(p.date)}</span>
+            <div className="route-summary">
+              <div className="route-title">
+                <span className="route-label"><BusFront size={16} /> Your journey</span>
+                <h1 className="rroute">{query.fn || all[0]?.origin || "From"} <ArrowRight /> {query.tn || all[0]?.destination || "To"}</h1>
               </div>
-              <div className="row">
+              <div className="route-controls">
                 <div className="datenav">
                   <button disabled={p.date <= today()} onClick={() => goDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
-                  <span>{prettyDate(p.date)}</span>
+                  <CalendarDays size={16} /><span>{prettyDate(p.date)}</span>
                   <button onClick={() => goDate(addDays(p.date, 1))} aria-label="Next day">›</button>
                 </div>
-                <button className="btn ghost" onClick={() => setEditing(true)}>Modify search</button>
+                <button className="btn ghost" onClick={() => setEditing(true)}><Pencil size={15} /> Modify search</button>
               </div>
             </div>
           )}
@@ -124,7 +125,7 @@ export default function Results({ query }) {
       <div className="wrap results">
         <aside className={`filters${showFilters ? " show" : ""}`}>
           <div className="row between">
-            <b>Filters</b>
+            <b className="filter-title"><SlidersHorizontal size={17} /> Filter buses</b>
             {dirty ? <button className="link small" onClick={() => setF(EMPTY)}>Clear all</button> : null}
           </div>
           <div className="fgroup">
@@ -174,12 +175,32 @@ export default function Results({ query }) {
         </aside>
 
         <main className="list">
+          {shown.length > 0 && (
+            <div className="trip-picks" aria-label="Quick sorts">
+              {[
+                ["price", "Lowest fare", IndianRupee, rupees, 1],
+                ["duration", "Fastest trip", Timer, hours, 1],
+                ["seats", "Most seats", Armchair, n => n + " left", -1],
+              ].map(([key, title, Icon, format, dir]) => {
+                const values = shown.map(SORT_BY[key]);
+                const best = dir === 1 ? Math.min(...values) : Math.max(...values);
+                return (
+                  <button key={key} aria-pressed={sort.key === key && sort.dir === dir}
+                    onClick={() => setSort({ key, dir })}>
+                    <Icon size={21} />
+                    <span>{title}<strong>{format(best)}</strong></span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div className="result-tools">
           <div className="row between wrapmobile">
             <div>
               <b>{loading && !rows ? "Searching…" : `${shown.length} bus${shown.length === 1 ? "" : "es"}`}</b>
               {rows && shown.length !== all.length && <span className="muted"> of {all.length}</span>}
             </div>
-            <button className="btn ghost filterbtn" onClick={() => setShowFilters(!showFilters)}>{showFilters ? "Hide filters" : "Filters"}{dirty ? " •" : ""}</button>
+            <button aria-expanded={showFilters} className="btn ghost filterbtn" onClick={() => setShowFilters(!showFilters)}>{showFilters ? "Hide filters" : "Filters"}{dirty ? " •" : ""}</button>
           </div>
           <div className="sorts">
             <span className="muted small">Sort by</span>
@@ -190,6 +211,7 @@ export default function Results({ query }) {
             ))}
           </div>
 
+          </div>
           {loading && !rows && [0, 1, 2].map((i) => <div key={i} className="skeleton" />)}
           {error && !rows && <div className="error">{error}</div>}
           {rows && shown.length === 0 && (
