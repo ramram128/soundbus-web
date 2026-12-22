@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, LogIn, Ticket, LogOut } from "lucide-react";
+import { ChevronDown, LogIn, Ticket, LogOut, UserRound } from "lucide-react";
 import { Brand } from "./Brand.jsx";
 import { useApp } from "../store.jsx";
 import { navigate } from "../router.js";
@@ -25,13 +25,14 @@ export function Header({ path }) {
                 </button>
                 {menu && (
                   <div className="dropdown" onMouseLeave={() => setMenu(false)}>
+                    <button onClick={() => { setMenu(false); navigate("/profile"); }}><UserRound size={16} /> My profile</button>
                     <button onClick={() => { setMenu(false); navigate("/bookings"); }}><Ticket size={16} /> My bookings</button>
                     <button onClick={() => { setMenu(false); logout(); navigate("/"); }}><LogOut size={16} /> Log out</button>
                   </div>
                 )}
               </>
             ) : (
-              <button className="account" onClick={() => requireLogin().catch(() => {})}><LogIn size={16} /> Log in</button>
+              <button className="account" onClick={() => requireLogin().catch(() => {})}><LogIn size={16} /> Log in / Sign up</button>
             )}
           </div>
         </nav>

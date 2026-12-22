@@ -7,12 +7,16 @@ import Results from "./pages/Results.jsx";
 import { useRoute } from "./router.js";
 
 // The pages after the search are only downloaded when someone gets there.
+const Profile = lazy(() => import("./pages/Profile.jsx"));
+const Policy = lazy(() => import("./pages/Policy.jsx"));
 const Checkout = lazy(() => import("./pages/Checkout.jsx"));
 const BookingPage = lazy(() => import("./pages/BookingPage.jsx"));
 const MyBookings = lazy(() => import("./pages/MyBookings.jsx"));
 
 function Page({ route }) {
   const { path, query } = route;
+  if (path === "/profile") return <Profile />;
+  if (["/privacy", "/terms", "/refunds"].includes(path)) return <Policy page={path.slice(1)} />;
   if (path === "/search") return <Results query={query} />;
   if (path === "/checkout") return <Checkout query={query} />;
   if (path === "/bookings") return <MyBookings />;

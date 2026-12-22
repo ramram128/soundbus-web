@@ -1,3 +1,4 @@
+import { CancellationPolicy } from "../components/CancellationPolicy.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../store.jsx";
 import { cents, centsToRupees, clock, explain, hours, newKey, prettyDate, dayOf } from "../format.js";
@@ -35,7 +36,7 @@ export default function Checkout({ query }) {
       const bad = seats.find((s) => !s || s.status !== "available" && s.status !== "female" && s.status !== "male");
       if (!wanted.length || bad)
         return setData({ trip: t.body, seats: [], error: "One of these seats is no longer available. Go back and choose again.", loading: false });
-      setData({ trip: t.body, seats, error: "", loading: false });
+      setData({ trip: t.body, layout: m.body, seats, error: "", loading: false });
       setPeople(Object.fromEntries(seats.map((s) => [s.number, { name: "", age: "", gender: s.status === "female" ? "Female" : s.status === "male" ? "Male" : "" }])));
     })();
     return () => {
@@ -155,7 +156,7 @@ export default function Checkout({ query }) {
 
         <section className="card">
           <b>Contact details</b>
-          <p className="muted small">The bus crew may call this number. Your ticket is emailed here.</p>
+          <p className="muted small">The bus crew may call this number. SoundBus sends tickets and refund updates to your verified account email.</p>
           <div className="pgrid two">
             <label className="field"><span>Mobile number</span>
               <div className="prefix"><i>+91</i>
@@ -171,7 +172,7 @@ export default function Checkout({ query }) {
       </div>
 
       <aside className="cright">
-        <section className="card sticky">
+        <section className="card" style={{ display: "grid", gap: 8 }}>
           <b>{trip.origin} → {trip.destination}</b>
           <div className="muted small">{trip.operatorName} · {trip.busType.trim()}</div>
           <div className="tl">
@@ -184,11 +185,18 @@ export default function Checkout({ query }) {
           <div className="row between small"><span className="muted">Base fare</span><span>{centsToRupees(fare)}</span></div>
           {tax > 0 && <div className="row between small"><span className="muted">Taxes</span><span>{centsToRupees(tax)}</span></div>}
           <div className="row between total"><span>Total</span><b>{centsToRupees(fare + tax)}</b></div>
+          <p className="muted small">Review the <a className="link" href="#/terms" target="_blank" rel="noopener">terms</a>, <a className="link" href="#/privacy" target="_blank" rel="noopener">privacy policy</a> and <a className="link" href="#/refunds" target="_blank" rel="noopener">refund policy</a> before paying.</p>
           {error && <div className="error">{error}</div>}
           <button className="btn big" disabled={busy || problems.length > 0} onClick={submit}>
             {busy ? "Holding your seats…" : `Proceed to pay ${centsToRupees(fare + tax)}`}
           </button>
           <div className="muted small center">{problems.length ? problems[0] : "Your seats are held for a few minutes while you pay."}</div>
+        </section>
+        <section className="card" aria-labelledby="checkout-policy">
+          <h3 id="checkout-policy">Cancellation policy</h3>
+          <CancellationPolicy total={fare + tax}
+            rows={data.layout.cancellationPolicy?.length ? data.layout.cancellationPolicy : trip.cancellationPolicy}
+            reference={data.layout.cancellationReferenceTime || trip.cancellationReferenceTime} />
         </section>
       </aside>
     </div>

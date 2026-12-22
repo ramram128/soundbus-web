@@ -39,7 +39,7 @@ export function AppProvider({ children }) {
 
   const exec = useCallback(async (method, path, body, headers = {}) => {
     const r = method === "GET" ? await call(path, {}, headers) : await send(method, path, body ?? {}, headers);
-    logStore.push(r);
+    logStore.push(path.startsWith("/auth/") ? { ...r, body: null } : r);
     // A login that ran out or was ended elsewhere: forget it, and let the page ask again.
     if (r.status === 401 && getToken() && !path.startsWith("/auth/otp")) {
       clearToken();
@@ -84,7 +84,7 @@ export function AppProvider({ children }) {
   }, [exec]);
 
   const value = useMemo(
-    () => ({ user, config, health, saved, loadSaved, exec, requireLogin, logout, notify }),
+    () => ({ user, updateProfile: setUser, config, health, saved, loadSaved, exec, requireLogin, logout, notify }),
     [user, config, health, saved, loadSaved, exec, requireLogin, logout, notify]
   );
 

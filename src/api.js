@@ -95,3 +95,21 @@ export function errorText(r) {
   const e = r.body && r.body.error;
   return e ? `${e.message} (${e.code})` : `Request failed with status ${r.status}`;
 }
+
+export async function downloadTicket(id) {
+  const token = getToken();
+  if (!token) throw new Error("Log in again to download your ticket.");
+  const res = await fetch(`${BASE}/bookings/${id}/ticket.pdf`, {
+    headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+  });
+  if (!res.ok || !res.headers.get("content-type")?.startsWith("application/pdf")) {
+    throw new Error("Ticket unavailable. Refresh the booking and check its status.");
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(await res.blob());
+  link.download = `SoundBus-${id}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}

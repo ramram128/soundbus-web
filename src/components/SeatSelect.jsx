@@ -1,3 +1,4 @@
+import { CancellationPolicy } from "../components/CancellationPolicy.jsx";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SeatMap } from "./SeatMap.jsx";
 import { useApp } from "../store.jsx";
@@ -104,6 +105,9 @@ export function SeatSelect({ trip }) {
               <div className="row between small muted"><span>Fare</span><span>{centsToRupees(fare)}</span></div>
               {tax > 0 && <div className="row between small muted"><span>Tax</span><span>{centsToRupees(tax)}</span></div>}
               <div className="row between total"><span>Total</span><b>{centsToRupees(fare + tax)}</b></div>
+              <CancellationPolicy compact total={fare + tax}
+                rows={map.cancellationPolicy?.length ? map.cancellationPolicy : trip.cancellationPolicy}
+                reference={map.cancellationReferenceTime || trip.cancellationReferenceTime} />
             </>
           ) : (
             <div className="muted small">Your selected seats and fare appear here.</div>

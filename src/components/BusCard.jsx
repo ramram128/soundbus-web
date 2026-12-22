@@ -1,24 +1,29 @@
+import { useEffect, useState } from "react";
+import { useApp } from "../store.jsx";
+import { CancellationPolicy } from "./CancellationPolicy.jsx";
 import { clock, dayOf, hours, rupees } from "../format.js";
 import { SeatSelect } from "./SeatSelect.jsx";
 
-function Policy({ rows }) {
-  if (!rows.length) return <div className="muted">The operator has not shared a cancellation policy.</div>;
+function TripPolicy({ trip }) {
+  const { exec } = useApp();
+  const [layout, setLayout] = useState(null);
+  useEffect(() => {
+    let active = true;
+    exec("GET", `/trips/${trip.tripKey}/seats`).then((r) => {
+      if (active) setLayout(r.ok ? r.body : {});
+    });
+    return () => { active = false; };
+  }, [exec, trip.tripKey]);
   return (
-    <table className="ptable">
-      <thead><tr><th>When you cancel</th><th>Refund</th><th>Charge</th></tr></thead>
-      <tbody>
-        {rows.map((c) => {
-          const h = Number(c.hoursBefore.slice(0, 2));
-          return (
-            <tr key={c.hoursBefore}>
-              <td>{h > 0 ? `${h} hours or more before departure` : "Less than that before departure"}</td>
-              <td>{Number(c.refundPercent)}%</td>
-              <td>{Number(c.chargePercent)}%</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <>
+      {!layout && <p className="muted small">Checking the latest cancellation terms...</p>}
+      {layout && !layout.cancellationPolicy?.length && trip.cancellationPolicy?.length > 0 &&
+        <p className="muted small">Showing the terms from your search.</p>}
+      <CancellationPolicy
+        rows={layout?.cancellationPolicy?.length ? layout.cancellationPolicy : trip.cancellationPolicy}
+        reference={layout?.cancellationReferenceTime || trip.cancellationReferenceTime}
+      />
+    </>
   );
 }
 
@@ -75,7 +80,7 @@ export function BusCard({ trip, tab, onTab }) {
       </div>
       {tab === "seats" && <div className="bpanel"><SeatSelect trip={trip} /></div>}
       {tab === "points" && <div className="bpanel"><Points trip={trip} /></div>}
-      {tab === "policy" && <div className="bpanel"><Policy rows={trip.cancellationPolicy} /></div>}
+      {tab === "policy" && <div className="bpanel"><TripPolicy key={trip.tripKey} trip={trip} /></div>}
     </article>
   );
 }

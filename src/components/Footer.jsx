@@ -7,7 +7,10 @@ export function Footer() {
       <div className="shell">
         <div className="footer-identity">
           <Brand />
-          <nav aria-label="Footer">
+          <nav className="policy-links" aria-label="Footer">
+            <a href="#/privacy">Privacy</a>
+            <a href="#/terms">Terms</a>
+            <a href="#/refunds">Refund policy</a>
             <a href="#/">Bus tickets</a>
             <a href="#/bookings">My bookings</a>
           </nav>
