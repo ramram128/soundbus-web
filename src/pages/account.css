@@ -1,0 +1,26 @@
+﻿.account-page { max-width: 680px; display: grid; gap: 16px; overflow-wrap: anywhere; }
+.account-page > * { min-width: 0; margin: 0; }
+.account-back { display: flex; align-items: center; gap: 6px; color: var(--brand); font-weight: 700; width: fit-content; }
+.account-page h2 { font-size: 1.2rem; margin: 0; }
+.account-card { background: white; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 18px #11182708; overflow: hidden; }
+.account-content, .account-page .identity { display: grid; justify-items: start; gap: 16px; padding: clamp(16px,4vw,26px); }
+.account-page .identity { background: linear-gradient(115deg,var(--brand-soft),#ffffff); }
+.account-page p { margin: 0; line-height: 1.6; }
+.account-row { display: flex; align-items: center; gap: 14px; padding: 17px 20px; color: var(--ink); font-weight: 600; cursor: pointer; }
+.account-row + .account-row { border-top: 1px solid var(--line); }
+.account-row svg { color: var(--brand); }
+.account-row span { margin-left: auto; color: var(--muted); font-size: .9rem; }
+.account-row:hover { background: var(--brand-soft); }
+.account-content dl, .account-trips, .account-content details { width: 100%; min-width: 0; margin: 0; }
+.account-content dl div { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.account-content dt { text-transform: capitalize; color: var(--muted); }
+.account-content dd { margin: 0; font-weight: 700; }
+.account-content summary { font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+.account-content a:not(.btn) { color: var(--brand); text-decoration: underline; }
+.account-trips .field { margin-bottom: 16px; }
+.account-entry, .account-content form { width: 100%; min-width: 0; display: grid; gap: 12px; padding: 16px 0; border-top: 1px solid var(--line); }
+.account-entry { justify-items: start; }
+.account-entry strong::first-letter { text-transform: uppercase; }
+.account-content textarea { font: inherit; font-size: 15px; border: 1px solid var(--field); border-radius: 10px; padding: 12px; resize: vertical; }
+.account-content form > *, .account-content select { min-width: 0; max-width: 100%; }
+.account-content { grid-template-columns: minmax(0, 1fr); }

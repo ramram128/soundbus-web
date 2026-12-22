@@ -53,12 +53,16 @@ async function request(method, path, params = {}, body = undefined, headers = {}
       headers: sent,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    const text = await res.text();
-    let parsed = text;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      /* not JSON */
+    let parsed;
+    if (res.ok && path.endsWith("/ticket.pdf") && res.headers.get("Content-Type")?.startsWith("application/pdf")) {
+      parsed = await res.blob();
+    } else {
+      const text = await res.text();
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        parsed = text;
+      }
     }
     return {
       method,
@@ -84,7 +88,7 @@ async function request(method, path, params = {}, body = undefined, headers = {}
 }
 
 export const call = (path, params = {}, headers = {}) => request("GET", path, params, undefined, headers);
-export const send = (method, path, body = {}, headers = {}) => request(method, path, {}, body, headers);
+export const send = (method, path, body, headers = {}) => request(method, path, {}, body, headers);
 
 export function errorCode(r) {
   return (r.body && r.body.error && r.body.error.code) || "";

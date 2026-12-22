@@ -40,6 +40,14 @@ export default function BookingPage({ id, query }) {
     setState("ready");
   };
   const load = useCallback(async () => {
+    if (!user) {
+      try {
+        await requireLogin();
+      } catch {
+        setState("missing");
+      }
+      return;
+    }
     const r = await exec("GET", base);
     if (r.ok) return apply(r.body);
     if (r.status === 401) {
@@ -51,7 +59,7 @@ export default function BookingPage({ id, query }) {
       return; // the effect below reloads once the user is known
     }
     setState("missing");
-  }, [exec, base, requireLogin]);
+  }, [exec, base, requireLogin, user]);
   useEffect(() => {
     setState("loading");
     load();

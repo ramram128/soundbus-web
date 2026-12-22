@@ -49,6 +49,17 @@ export default function Checkout({ query }) {
   }, [user]);
 
   const { trip, seats } = data;
+  useEffect(() => {
+    if (!user || !seats.length) return;
+    let active = true;
+    exec("GET", "/account/preferences").then(r => {
+      if (!active || !r.ok || !r.body.bookingForWomen) return;
+      setPeople(current => Object.fromEntries(Object.entries(current).map(([seat, person]) =>
+        [seat, person.gender ? person : { ...person, gender: "Female" }]
+      )));
+    });
+    return () => { active = false; };
+  }, [user, seats, exec]);
   const board = trip?.boardingPoints.find((p) => p.id === bp);
   const drop = trip?.droppingPoints.find((p) => p.id === dp);
   const fare = seats.reduce((s, x) => s + cents(x.fare), 0);

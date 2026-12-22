@@ -18,10 +18,16 @@ export default function Home() {
   return (
     <>
       <section className="hero">
-        <div className="shell hero-content">
-          <p className="eyebrow"><span /> INTERCITY BUS TICKETS</p>
-          <h1>Find your<br />next <em>ride.</em></h1>
-          <p className="hero-copy">Search intercity buses, pick your exact seat and pay securely<br className="desktop-break" /> in a few clicks across South India.</p>
+        <div className="hero-scene">
+          <img className="hero-coach" src="/mountain-highway.jpg" width="2172" height="724"
+            fetchPriority="high" alt="" />
+          <div className="shell hero-content">
+            <p className="eyebrow">Intercity bus tickets</p>
+            <h1>Find your <br />next ride.</h1>
+            <p className="hero-copy">Compare buses, choose your seat and book your trip across South India.</p>
+          </div>
+        </div>
+        <div className="shell hero-search">
           <SearchBar hero onSearch={goSearch} />
         </div>
       </section>

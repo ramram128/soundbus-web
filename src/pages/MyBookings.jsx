@@ -13,11 +13,12 @@ const TABS = [
   ["cancelled", "Cancelled", (b) => ["CANCELLED", "REFUNDED", "REFUND_PENDING"].includes(b.status)],
 ];
 
-export default function MyBookings() {
+export default function MyBookings({ mode }) {
   const { exec, user, requireLogin } = useApp();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("all");
+  const [term, setTerm] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -34,13 +35,20 @@ export default function MyBookings() {
       </div>
     );
   const filter = TABS.find((t) => t[0] === tab)[2];
-  const shown = (rows || []).filter(filter);
+  const shown = (rows || []).filter(filter).filter((b) => {
+    if (mode === "cancel") return b.status === "CONFIRMED" && b.travelDate >= today();
+    if (mode === "search") return [b.pnr, b.id, b.origin, b.destination, b.travelDate].join(" ").toLowerCase().includes(term.trim().toLowerCase());
+    return true;
+  });
   return (
-    <div className="wrap section narrowpage">
+    <div className={mode ? "account-trips" : "wrap section narrowpage"}>
+      {mode === "search" && <label className="field">Filter my bookings<input type="search" value={term} onChange={e => setTerm(e.target.value)} placeholder="City or YYYY-MM-DD" /></label>}
+      {!mode && <>
       <PageIntro back="#/" backLabel="Home" pill="YOUR TRIPS" title="My bookings" sub="Upcoming, completed and cancelled trips." />
       <div className="sorts">
         {TABS.map(([k, label]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>)}
       </div>
+      </>}
       {error && <div className="error">{error}</div>}
       {!rows && !error && [0, 1].map((i) => <div key={i} className="skeleton" />)}
       {rows && shown.length === 0 && <div className="empty">No bookings here yet.</div>}

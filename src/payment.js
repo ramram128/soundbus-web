@@ -51,7 +51,7 @@ export async function startPayment({ exec, booking, explain, onState, onBooking,
     description: `${booking.trip.origin} to ${booking.trip.destination}, seats ${booking.passengers.map((p) => p.seat).join(", ")}`,
     order_id: info.orderId,
     prefill: { contact: "+91" + info.prefill.contact, email: info.prefill.email, name: info.prefill.name },
-    theme: { color: "#245997" },
+    theme: { color: "#c51d35" },
     modal: { ondismiss: () => onState("idle") },
     handler: async (done) => {
       onState("verifying");

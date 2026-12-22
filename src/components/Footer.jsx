@@ -1,5 +1,4 @@
 import { Brand } from "./Brand.jsx";
-import { DevTools } from "./DevTools.jsx";
 
 export function Footer() {
   return (
@@ -16,7 +15,6 @@ export function Footer() {
           </nav>
           <span className="muted small">© {new Date().getFullYear()} Sound Bus</span>
         </div>
-        <DevTools />
       </div>
     </footer>
   );

@@ -24,6 +24,7 @@ export const useApp = () => useContext(Ctx);
 
 export function AppProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [restoring, setRestoring] = useState(() => Boolean(getToken()));
   const [config, setConfig] = useState(null);
   const [health, setHealth] = useState("checking");
   const [saved, setSaved] = useState([]);
@@ -38,13 +39,19 @@ export function AppProvider({ children }) {
   }, []);
 
   const exec = useCallback(async (method, path, body, headers = {}) => {
+    const token = getToken();
     const r = method === "GET" ? await call(path, {}, headers) : await send(method, path, body ?? {}, headers);
-    logStore.push(path.startsWith("/auth/") ? { ...r, body: null } : r);
+    logStore.push(path.startsWith("/auth/") ? { ...r, body: null } : r.body instanceof Blob ? { ...r, body: "[PDF]" } : r);
     // A login that ran out or was ended elsewhere: forget it, and let the page ask again.
-    if (r.status === 401 && getToken() && !path.startsWith("/auth/otp")) {
+    if (r.status === 401 && token && token === getToken() && !path.startsWith("/auth/otp")) {
       clearToken();
       setUser(null);
       setSaved([]);
+    }
+    if (r.status === 401 && token && !getToken() && path === "/account") {
+      const guest = await call("/account");
+      logStore.push(guest);
+      return guest;
     }
     return r;
   }, []);
@@ -56,10 +63,14 @@ export function AppProvider({ children }) {
 
   const loggedIn = useCallback(
     (u) => {
+      if (u.signupRequired) {
+        setLoginReq((req) => ({ ...req, profile: u }));
+        return;
+      }
       setUser(u);
       loadSaved();
       setLoginReq((req) => {
-        if (req) req.resolve(u);
+        req?.resolve?.(u);
         return null;
       });
     },
@@ -69,11 +80,16 @@ export function AppProvider({ children }) {
   useEffect(() => {
     exec("GET", "/config").then((r) => r.ok && setConfig(r.body));
     exec("GET", "/ready").then((r) => setHealth(r.ok ? "ready" : r.status === 0 ? "offline" : "not ready"));
-    if (getToken()) exec("GET", "/auth/me").then((r) => (r.ok ? loggedIn(r.body) : clearToken()));
+    const token = getToken();
+    if (token) exec("GET", "/auth/me").then((r) => {
+      if (r.ok && token === getToken()) loggedIn(r.body);
+    }).finally(() => setRestoring(false));
+    else setRestoring(false);
   }, []);
 
   const requireLogin = useCallback(
-    () => (user ? Promise.resolve(user) : new Promise((resolve, reject) => setLoginReq({ resolve, reject }))),
+    (signup = false) => (user ? Promise.resolve(user) : new Promise((resolve, reject) =>
+      setLoginReq(req => ({ ...req, resolve, reject, signup: signup === true })))),
     [user]
   );
   const logout = useCallback(async () => {
@@ -83,20 +99,23 @@ export function AppProvider({ children }) {
     setSaved([]);
   }, [exec]);
 
+  const editProfile = useCallback(() => { window.location.hash = "/profile"; }, []);
   const value = useMemo(
-    () => ({ user, updateProfile: setUser, config, health, saved, loadSaved, exec, requireLogin, logout, notify }),
-    [user, config, health, saved, loadSaved, exec, requireLogin, logout, notify]
+    () => ({ user, updateProfile: setUser, config, health, saved, loadSaved, exec, requireLogin, logout, notify, editProfile }),
+    [user, config, health, saved, loadSaved, exec, requireLogin, logout, notify, editProfile]
   );
 
   return (
     <Ctx.Provider value={value}>
-      {children}
+      {restoring ? <div className="wrap section" role="status">Loading account…</div> : children}
       {loginReq && (
         <LoginModal
           exec={exec}
+          profile={loginReq.profile} signupMode={loginReq.signup}
           onLoggedIn={loggedIn}
           onClose={() => {
-            loginReq.reject(new Error("cancelled"));
+            if (loginReq.profile) logout();
+            loginReq.reject?.(new Error("cancelled"));
             setLoginReq(null);
           }}
         />

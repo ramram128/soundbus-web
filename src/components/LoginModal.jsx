@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { setToken } from "../auth.js";
+import { getToken, setToken } from "../auth.js";
 import { explain } from "../format.js";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /* Log in with an email address and a 6 digit code. In test mode the server also returns the code, so it is shown. */
-export function LoginModal({ exec, onLoggedIn, onClose }) {
-  const [signup, setSignup] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [email, setEmail] = useState("");
+export function LoginModal({ profile, signupMode, exec, onLoggedIn, onClose }) {
+  const [signup, setSignup] = useState(Boolean(profile || signupMode));
+  const [sent, setSent] = useState(Boolean(profile));
+  const [email, setEmail] = useState(profile?.email || "");
   const [otp, setOtp] = useState("");
   const [devOtp, setDevOtp] = useState("");
   const [emailed, setEmailed] = useState(true);
@@ -16,14 +16,14 @@ export function LoginModal({ exec, onLoggedIn, onClose }) {
   const [error, setError] = useState("");
   const [wait, setWait] = useState(0);
   const address = email.trim();
-  const [signupToken, setSignupToken] = useState("");
+  const [signupToken, setSignupToken] = useState(profile ? getToken() : "");
   const [name, setName] = useState("");
   const [mobile, setMobile] = useState("");
   const [age, setAge] = useState("");
   const [gender, setGender] = useState("");
   const close = () => {
     if (busy) return;
-    if (signupToken) exec("POST", "/auth/logout", {}, { Authorization: `Bearer ${signupToken}` });
+    if (signupToken && !profile) exec("POST", "/auth/logout", {}, { Authorization: `Bearer ${signupToken}` });
     onClose();
   };
 
