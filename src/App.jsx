@@ -32,7 +32,7 @@ function Shell() {
   const route = useRoute();
   if (route.path === "/staff" || route.path.startsWith("/staff/")) {
     return <Suspense fallback={<div role="status">Loading staff panel...</div>}>
-      <Staff section={route.path.split("/")[2] || "dashboard"} />
+      <Staff bookingId={route.path.split("/")[3]} section={route.path.split("/")[2] || "dashboard"} />
     </Suspense>;
   }
   return (

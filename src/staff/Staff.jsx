@@ -1,4 +1,5 @@
-﻿import { useEffect, useRef, useState } from "react";
+﻿import Accounts from "./Accounts.jsx";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, Users, Contact, Building2, BusFront, Route, Tickets, Wallet, CreditCard,
   BadgePercent, TicketPercent, Image, ChartColumn, Settings, PanelLeft, Bell, ArrowUpRight,
@@ -123,7 +124,8 @@ function Table({ data, section, rows, edit, history, compact=false }) {
   const fields = compact ? ["Customer","Route","Amount","Status"] : Object.keys(data.schemas[section]);
   return <div className="sa-scroll"><table>
     <thead><tr><th>ID</th>{fields.map(f=><th key={f}>{f}</th>)}{edit && <th>Actions</th>}</tr></thead>
-    <tbody>{rows.map(row=><tr key={row.id}><td>{row.id}</td>
+    <tbody>{rows.map(row=><tr key={row.id}><td>{data.canViewAccounts && data.locked.includes(row.id) && ["bookings","payments"].includes(section)
+        ? <a href={"#/staff/accounts/"+(section==="payments"?row.Booking:row.id)}>{row.id} ↗</a> : row.id}</td>
       {fields.map(field=><td key={field}>{field==="Status" ?
         <span className="sa-state" data-status={row.Status}>{row.Status}</span> :
         display(data,section,row,field)}</td>)}
@@ -277,7 +279,7 @@ function StaffLogin({ onLogin, message }) {
   </main>;
 }
 
-export default function Staff({ section }) {
+export default function Staff({ section, bookingId }) {
   const { notify } = useApp();
   const [data,setData] = useState(null);
   const [loading,setLoading] = useState(!!sessionStorage.getItem(sessionKey));
@@ -332,7 +334,7 @@ export default function Staff({ section }) {
     {drawer && <button className="sa-shade" aria-label="Close menu" onClick={()=>setDrawer(false)} />}
     <aside>
       <a className="sa-brand" href="#/staff"><BusFront /><span>sound<b>bus</b></span></a>
-      <div className="sa-links">{Object.entries(menu).map(([key,[title,Icon,group]])=>
+      <div className="sa-links">{Object.entries(menu).filter(([key])=>key!=="accounts" || data.canViewAccounts).map(([key,[title,Icon,group]])=>
         <div key={key}>{group && <small>{group}</small>}
           <a href={url(key)} title={title} aria-label={title} aria-current={key===section?"page":undefined} onClick={()=>setDrawer(false)}>
             <Icon /><span>{title}</span>
@@ -352,6 +354,10 @@ export default function Staff({ section }) {
         {["payments","bookings","accounts"].includes(section) &&
           <p className="sa-note">System records are read-only. Manual entries do not issue tickets, collect money or trigger refunds.</p>}
         {section==="dashboard" || section==="reports" ? <Overview data={data} reports={section==="reports"} /> :
+          section==="accounts" ? data.canViewAccounts ?
+            <Accounts key={bookingId} initialId={bookingId} revision={data} csv={csv}>
+              <Records section="accounts" data={data} update={update} />
+            </Accounts> : <p role="alert">Finance access required.</p> :
           <Records key={section} section={section} data={data} update={update} />}
       </div>
     </main>
