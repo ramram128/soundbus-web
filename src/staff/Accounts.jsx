@@ -3,6 +3,7 @@ import { ArrowLeft, Download, Mail, Printer, RefreshCw } from "lucide-react";
 import { staffRequest } from "./model.js";
 import { amounts, cents, istDay, matches, mode, receipts, refunds, route } from "./finance.js";
 import "./accounts.css";
+import Operations, { GatewayCheck } from "./Operations.jsx";
 
 const endpoint = "/staff/finance/transactions";
 const currency = new Intl.NumberFormat("en-IN", {style:"currency", currency:"INR"});
@@ -83,7 +84,7 @@ function Info({title, fields}) {
   </section>;
 }
 
-function Detail({id, back, refresh, canEmail}) {
+function Detail({id, back, refresh, canEmail, canEdit, reload}) {
   const {data:b,error}=useFinance(endpoint+"/"+id,refresh);
   const nav=<button onClick={back}><ArrowLeft/> Back to accounts</button>;
   if (!b) return <>{nav}<p role="status">{error || "Loading transaction…"}</p></>;
@@ -122,10 +123,11 @@ function Detail({id, back, refresh, canEmail}) {
       <Info title={p.provider+" · "+label(p.status)+" · "+fare(p.amount)} fields={{
         "Order ID":p.order,"Payment ID":p.reference,Mode:p.mode,Method:p.method?.toUpperCase(),"Order created":stamp(p.created),
         "Capture recorded":stamp(p.captured),"Last check":stamp(p.checked)}}/>
+      <GatewayCheck payment={p} canEdit={canEdit} reload={reload}/>
       {docs(p.receipt,"Payment receipt")}
       {p.refunds.map(r=><div className="fin-refund" key={r.id}>
         <h4>Refund · {fare(r.amount)} · {label(r.status)}</h4>
-        <p>{r.reference || r.id} · {r.seats.length?"Seats "+r.seats.join(", "):"Whole payment"}</p>
+        <p>{r.reference || r.id} · {r.seats.length?"Seats "+r.seats.join(", "):"Payment adjustment"}</p>
         <ol>{(r.timeline.length?r.timeline:[{status:r.status,at:r.updated}]).map((e,i)=>
           <li key={i}>{label(e.status)} · {stamp(e.at)} IST</li>)}</ol>
         {docs(r.receipt,"Refund receipt")}
@@ -149,9 +151,10 @@ export default function Accounts({children, csv, initialId, revision}) {
   const [refresh,setRefresh]=useState(revision);
   const {data,error}=useFinance(endpoint,refresh);
   useEffect(()=>{setRefresh(revision);},[revision]);
-  const retry=<button onClick={()=>setRefresh({})}><RefreshCw/> Refresh</button>;
+  const reload=()=>setRefresh({});
+  const retry=<button onClick={reload}><RefreshCw/> Refresh</button>;
   if (!data) return <div className="sa-line"><span role="status">{error || "Loading accounts…"}</span>{retry}</div>;
-  if (id) return <Detail key={id} id={id} refresh={refresh} canEmail={data.canEmail} back={()=>{
+  if (id) return <Detail key={id} id={id} refresh={refresh} canEdit={revision.profile.access!=="View"} reload={reload} canEmail={data.canEmail} back={()=>{
     if(initialId) window.location.replace("#/staff/accounts");
     setId(null);
   }}/>;
@@ -173,9 +176,11 @@ export default function Accounts({children, csv, initialId, revision}) {
       Receipts:receipts(b).map(r=>r.receipt).join(", ")};
   }));
   return <div className="fin">
-    <div className="fin-tabs">{["Overview","Transactions","Receipts","Refunds","Ledger"].map(t=>
+    <div className="fin-tabs">{["Overview","Transactions","Receipts","Refunds","Suppliers","Earnings","Expenses","Approvals","Ledger"].map(t=>
       <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);setPage(0);}}>{t}</button>)}{retry}</div>
-    {tab==="Ledger" ? <><p className="sa-note">Live transactions and manual entries. Training and unverified payments are excluded.</p>{children}</> : <>
+    {["Suppliers","Earnings","Expenses","Approvals"].includes(tab) ?
+      <Operations key={tab} tab={tab} profile={revision.profile} items={items} revision={refresh} reload={reload} open={setId}/> :
+    tab==="Ledger" ? <><p className="sa-note">Live transactions and manual entries. Training and unverified payments are excluded.</p>{children}</> : <>
       <section className="sa-card fin-panel">
         <div className="fin-filters">
           <input type="search" aria-label="Search transactions" placeholder="PNR, customer, phone, email, receipt or reference" {...field("search")}/>
@@ -216,7 +221,7 @@ export default function Accounts({children, csv, initialId, revision}) {
           })}
         </section>
         <section className="sa-card fin-panel"><h3>Needs attention</h3>
-          {["PENDING","FAILED"].map(status=><p key={status}>{rows.flatMap(refunds).filter(r=>r.status===status).length} {label(status)} refunds</p>)}
+          {["PENDING","FAILED","REVIEW"].map(status=><p key={status}>{rows.flatMap(refunds).filter(r=>r.status===status).length} {label(status)} refunds</p>)}
           <p>{rows.filter(b=>b.status==="NEEDS_REVIEW").length} bookings flagged for review</p>
           <button onClick={()=>{setTab("Refunds");setPage(0);}}>Review refunds</button>
         </section>

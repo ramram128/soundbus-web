@@ -27,3 +27,12 @@
 .fin-hero h2 {margin:10px 0}
 @media(max-width:1000px){.fin-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:680px){.fin-pair{grid-template-columns:minmax(0,1fr)}.fin-panel,.fin-stats div{padding:13px}.fin-tabs label{display:grid;flex:1;min-width:130px}.fin-doc{padding:12px}.fin-doc>div{width:100%}}
+
+.fin-form {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px;margin-top:18px;align-items:end}
+.fin-form label {display:grid;gap:6px;min-width:0}
+.fin .fin-tabs select,.fin .fin-tabs input {max-width:100%}
+.fin-entry {padding:18px;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.fin-entry form {margin-top:12px}
+.fin-entry small {color:var(--muted)}
+.fin [role=alert],.fin-detail [role=alert] {color:#a21d28;background:#fff1f2;padding:12px;border-radius:12px}
+.fin [role=status] {padding:12px;background:#e8f8ef;border-radius:12px}

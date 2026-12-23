@@ -12,7 +12,8 @@ export async function staffRequest(path, method="GET", body, pdf=false) {
   if (body) headers["Content-Type"] = "application/json";
   const res = await fetch(base+path, { method, headers, body: JSON.stringify(body), cache:"no-store", redirect:"error" });
   if (pdf && res.ok) {
-    if (!res.headers.get("content-type")?.startsWith("application/pdf")) throw new Error("Document unavailable.");
+    const type = pdf==="xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/pdf";
+    if (!res.headers.get("content-type")?.startsWith(type)) throw new Error("Document unavailable.");
     return res.blob();
   }
   const data = await res.json().catch(()=>null);
