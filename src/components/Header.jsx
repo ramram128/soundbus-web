@@ -1,9 +1,10 @@
-import { CircleUserRound } from "lucide-react";
+import { BusFront, Tickets, CircleUserRound } from "lucide-react";
 import { Brand } from "./Brand.jsx";
 
 export function Header({ path }) {
+
   const link = (to, text) => (
-    <a href={`#${to}`} aria-current={path === to ? "page" : undefined}>{text}</a>
+    <a href={`#${to}`} aria-current={path === to || (to === "/" && path === "/search") ? "page" : undefined}>{to === "/" ? <BusFront size={22}/> : <Tickets size={18}/>}{text}</a>
   );
   return (
     <header className="topbar">

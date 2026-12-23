@@ -69,15 +69,15 @@ export function BusCard({ trip, tab, onTab }) {
         </div>
         <div className="bprice"><small>Starting from</small><b>{rupees(trip.price)}</b><small>+ taxes</small></div>
         <div className="bseats"><span className={trip.seatsLeft < 6 ? "low" : ""}>{trip.seatsLeft} seats left</span></div>
+      </div>
+      <div className="blinks">
+        <button className={tab === "points" ? "on" : ""} onClick={() => onTab(tab === "points" ? null : "points")}><MapPinned size={15} /> Boarding &amp; dropping points</button>
+        <button className={tab === "policy" ? "on" : ""} onClick={() => onTab(tab === "policy" ? null : "policy")}><ShieldCheck size={15} /> Cancellation policy</button>
         <div className="bact">
           <button className="btn" aria-expanded={tab === "seats"} onClick={() => onTab(open && tab === "seats" ? null : "seats")}>
             {open && tab === "seats" ? "Hide seats" : "View seats"} {tab === "seats" ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
         </div>
-      </div>
-      <div className="blinks">
-        <button className={tab === "points" ? "on" : ""} onClick={() => onTab(tab === "points" ? null : "points")}><MapPinned size={15} /> Boarding &amp; dropping points</button>
-        <button className={tab === "policy" ? "on" : ""} onClick={() => onTab(tab === "policy" ? null : "policy")}><ShieldCheck size={15} /> Cancellation policy</button>
       </div>
       {tab === "seats" && <div className="bpanel"><SeatSelect trip={trip} /></div>}
       {tab === "points" && <div className="bpanel"><Points trip={trip} /></div>}

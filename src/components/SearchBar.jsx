@@ -29,6 +29,12 @@ export function SearchBar({ initial = {}, onSearch, hero = false }) {
   };
   const go = () => ok && onSearch({ from, to, date, fn: fromName, tn: toName });
 
+  const days = (
+        <div className="quick-days">
+          <button className="chip" aria-pressed={date === today()} onClick={() => setDate(today())}>Today</button>
+          <button className="chip" aria-pressed={date === addDays(today(),1)} onClick={() => setDate(addDays(today(),1))}>Tomorrow</button>
+        </div>
+  );
   return (
     <div className={`searchbar${hero ? " hero" : ""}`}>
       <div className="srow">
@@ -69,11 +75,11 @@ export function SearchBar({ initial = {}, onSearch, hero = false }) {
             <input type="date" value={date} min={today()} onChange={(e) => e.target.value && setDate(e.target.value)} />
           </span>
         </label>
-        <button className="btn search" disabled={!ok} onClick={go}><Search size={19} /> Search buses</button>
+        {!hero && days}
+        <button aria-label="Search buses" className="btn search" disabled={!ok} onClick={go}><Search size={19} /> <span>Search buses</span></button>
       </div>
       <div className="srow2">
-        <button className="chip" onClick={() => setDate(today())}>Today</button>
-        <button className="chip" onClick={() => setDate(addDays(today(), 1))}>Tomorrow</button>
+        {hero && days}
         <label className="check">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
           Search all stations

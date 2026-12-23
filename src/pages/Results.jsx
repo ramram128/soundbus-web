@@ -1,4 +1,5 @@
-﻿import { ArrowRight, BusFront, CalendarDays, SlidersHorizontal, Pencil, IndianRupee, Timer, Armchair } from "lucide-react";
+import { Offer } from "./AccountTools.jsx";
+import { ArrowRight, BusFront, CalendarDays, SlidersHorizontal, ArrowLeft, CircleHelp, Snowflake, Bed, IndianRupee, Timer, Armchair } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { SearchBar } from "../components/SearchBar.jsx";
 import { BusCard } from "../components/BusCard.jsx";
@@ -44,13 +45,32 @@ const kindOf = (t) => (t.ac ? "ac" : "nonac");
 const hasSeat = (t, k) => t.seatType.includes(k);
 
 function Check({ on, onChange, label, count }) {
+  const Icon = /AC/i.test(label) && label.length <= 6 ? Snowflake : /sleeper/i.test(label) ? Bed : /seater/i.test(label) ? Armchair : /AM|PM/.test(label) ? Timer : BusFront;
   return (
     <label className="fcheck">
+      <Icon size={17}/>
       <input type="checkbox" checked={on} onChange={onChange} />
       <span>{label}</span>
-      {count != null && <small className="muted">{count}</small>}
+      {count != null && <small className="muted">({count})</small>}
     </label>
   );
+}
+
+function OfferStrip() {
+  const { exec, user } = useApp();
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setItems([]);
+    exec("GET", "/offers?limit=25&offset=0").then(r => {
+      if (active && r.ok && Array.isArray(r.body?.items)) setItems(r.body.items);
+    });
+    return () => { active = false; };
+  }, [exec, user?.id]);
+  if (!items.length) return null;
+  return <section className="offer-strip" aria-label="Offers">
+    {items.map(item => <article key={item.id || item.code}><Offer item={item}/></article>)}
+  </section>;
 }
 
 export default function Results({ query }) {
@@ -61,13 +81,19 @@ export default function Results({ query }) {
   const [f, setF] = useState(EMPTY);
   const [sort, setSort] = useState({ key: "departure", dir: 1 });
   const [open, setOpen] = useState(null); // { key, tab }
-  const [editing, setEditing] = useState(false);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const update = () => setCompact(window.scrollY > 145);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const [showFilters, setShowFilters] = useState(false);
 
   useEffect(() => {
     setF(EMPTY);
     setOpen(null);
-    setEditing(false);
+    setShowFilters(false);
   }, [p.from, p.to, p.date]);
 
   const all = rows || [];
@@ -99,33 +125,33 @@ export default function Results({ query }) {
 
   return (
     <>
-      <section className="resultbar">
+      <div className="journey">
         <div className="wrap">
-          {editing ? (
-            <SearchBar initial={{ from: p.from, to: p.to, date: p.date, fn: query.fn, tn: query.tn }} onSearch={goSearch} />
-          ) : (
-            <div className="route-summary">
-              <div className="route-title">
-                <span className="route-label"><BusFront size={16} /> Your journey</span>
-                <h1 className="rroute">{query.fn || all[0]?.origin || "From"} <ArrowRight /> {query.tn || all[0]?.destination || "To"}</h1>
-              </div>
-              <div className="route-controls">
-                <div className="datenav">
-                  <button disabled={p.date <= today()} onClick={() => goDate(addDays(p.date, -1))} aria-label="Previous day">‹</button>
-                  <CalendarDays size={16} /><span>{prettyDate(p.date)}</span>
-                  <button onClick={() => goDate(addDays(p.date, 1))} aria-label="Next day">›</button>
-                </div>
-                <button className="btn ghost" onClick={() => setEditing(true)}><Pencil size={15} /> Modify search</button>
-              </div>
-            </div>
-          )}
+          <a href="#/" aria-label="Back to search"><ArrowLeft /></a>
+          <div>
+            <h1 className="rroute">{query.fn || all[0]?.origin || "From"} <ArrowRight size={18}/> {query.tn || all[0]?.destination || "To"}</h1>
+            {rows && <small className="muted">{all.length} {all.length === 1 ? "bus" : "buses"}</small>}
+          </div>
+          <div className="datenav">
+            <button disabled={p.date <= today()} onClick={() => goDate(addDays(p.date,-1))} aria-label="Previous day">&lsaquo;</button>
+            <CalendarDays size={16}/>{prettyDate(p.date)}
+            <button onClick={() => goDate(addDays(p.date,1))} aria-label="Next day">&rsaquo;</button>
+          </div>
+        </div>
+      </div>
+      <section className={compact ? "resultbar compact" : "resultbar"}>
+        <div className="wrap">
+          <SearchBar key={qs(query)} initial={{ ...p, fn: query.fn, tn: query.tn }} onSearch={goSearch} />
         </div>
       </section>
+      <a className="help-fab" href="#/account/help"><CircleHelp size={19}/> Help</a>
 
       <div className="wrap results">
-        <aside className={`filters${showFilters ? " show" : ""}`}>
+        {showFilters && <button aria-label="Close filters" className="filter-shade" onClick={() => setShowFilters(false)} />}
+        <aside onKeyDown={e => { if (e.key === "Escape") setShowFilters(false); }} className={`filters${showFilters ? " show" : ""}`}>
           <div className="row between">
             <b className="filter-title"><SlidersHorizontal size={17} /> Filter buses</b>
+            <button className="filterbtn btn" onClick={() => setShowFilters(false)}>Done</button>
             {dirty ? <button className="link small" onClick={() => setF(EMPTY)}>Clear all</button> : null}
           </div>
           <div className="fgroup">
@@ -230,6 +256,7 @@ export default function Results({ query }) {
               )}
             </div>
           )}
+          {shown.length > 0 && <OfferStrip />}
           {shown.map((t) => (
             <BusCard
               key={t.tripKey}

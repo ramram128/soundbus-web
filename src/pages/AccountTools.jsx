@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../store.jsx";
 import { addDays, explain, rupees } from "../format.js";
 
@@ -58,7 +58,16 @@ export function Preferences({ field, account }) {
   </>;
 }
 
-function Offer({ item }) {
+export function Offer({ item }) {
+  const [copyLabel, setCopyLabel] = useState("Copy");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(item.code);
+      setCopyLabel("Copied");
+    } catch {
+      setCopyLabel("Select code to copy");
+    }
+  }
   const discount = item.type === "PERCENT" ? Number(item.value) + "%" : rupees(item.value);
   const terms = [
     Number(item.minimum) > 0 && "Minimum fare " + rupees(item.minimum),
@@ -72,7 +81,7 @@ function Offer({ item }) {
   return <>
     {item.title && <h3>{item.title}</h3>}
     <strong className="good-text">{discount} off{item.maximum && " up to " + rupees(item.maximum)}</strong>
-    <span>Coupon code <b>{item.code}</b></span>
+    <span className="coupon">Coupon code <b>{item.code}</b> <button className="chip" onClick={copy} aria-live="polite">{copyLabel}</button></span>
     {item.description && <p>{item.description}</p>}
     {terms.length > 0 && <p className="small">{terms.join(" · ")}</p>}
     <span className="muted small">Expires {date(item.expiresAt)}</span>
